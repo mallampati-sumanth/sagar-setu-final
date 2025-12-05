@@ -1,0 +1,630 @@
+{% extends 'admin_base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }} - Ocean Hazard Monitoring{% endblock %}
+    
+    <style>
+        :root {
+            --ocean-blue: #006994;
+            --wave-teal: #00a8cc;
+            --deep-sea: #003f5c;
+            --coral-orange: #ff6b35;
+            --sea-foam: #a8e6cf;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .dashboard-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            margin: 20px;
+            padding: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, var(--ocean-blue), var(--wave-teal));
+            color: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0, 105, 148, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0, 105, 148, 0.4);
+        }
+        
+        .stat-card h3 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin: 0;
+        }
+        
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(0, 105, 148, 0.1);
+        }
+        
+        .map-container {
+            height: 400px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .submissions-table {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .table thead th {
+            background: var(--ocean-blue);
+            color: white;
+            border: none;
+            font-weight: 600;
+            padding: 15px;
+        }
+        
+        .table tbody tr:hover {
+            background-color: rgba(0, 105, 148, 0.05);
+        }
+        
+        .hazard-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .hazard-cyclone { background-color: #dc3545; color: white; }
+        .hazard-tsunami { background-color: #fd7e14; color: white; }
+        .hazard-flood { background-color: #007bff; color: white; }
+        .hazard-erosion { background-color: #6f42c1; color: white; }
+        .hazard-pollution { background-color: #198754; color: white; }
+        .hazard-oil_spill { background-color: #495057; color: white; }
+        .hazard-algae_bloom { background-color: #20c997; color: white; }
+        .hazard-other { background-color: #6c757d; color: white; }
+        
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        
+        .status-received { background-color: #ffc107; color: #000; }
+        .status-processing { background-color: #007bff; color: white; }
+        .status-processed { background-color: #198754; color: white; }
+        .status-error { background-color: #dc3545; color: white; }
+        .status-flagged { background-color: #fd7e14; color: white; }
+        
+        .pending-users {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .user-card {
+            border: 1px solid #dee2e6;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .user-card:hover {
+            border-color: var(--ocean-blue);
+            box-shadow: 0 3px 10px rgba(0, 105, 148, 0.1);
+        }
+        
+        .filter-controls {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .page-header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+        
+        .page-header h1 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: var(--ocean-blue);
+            color: white;
+            border: none;
+            box-shadow: 0 10px 30px rgba(0, 105, 148, 0.3);
+            font-size: 1.5rem;
+            transition: all 0.3s ease;
+        }
+        
+        .refresh-btn:hover {
+            background: var(--wave-teal);
+            transform: scale(1.1);
+        }
+        
+        /* Mobile Responsive */
+        @media (max-width: 992px) {
+            .dashboard-container {
+                margin: 10px;
+                padding: 20px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                font-size: 14px;
+            }
+            
+            .dashboard-container {
+                margin: 5px;
+                padding: 15px;
+                border-radius: 10px;
+            }
+            
+            .stat-card {
+                margin-bottom: 1rem;
+            }
+            
+            h1 { font-size: 1.75rem; }
+            h2 { font-size: 1.5rem; }
+            h3 { font-size: 1.25rem; }
+            
+            canvas {
+                max-height: 250px !important;
+            }
+            
+            .refresh-btn {
+                width: 50px;
+                height: 50px;
+                font-size: 1.25rem;
+                bottom: 20px;
+                right: 20px;
+            }
+        }
+        
+        @media (max-width: 576px) {
+            .dashboard-container {
+                padding: 10px;
+            }
+            
+            h1 { font-size: 1.5rem; }
+            
+            canvas {
+                max-height: 200px !important;
+            }
+            
+            .table {
+                font-size: 0.875rem;
+            }
+            
+            .card-body {
+                padding: 1rem;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block admin_content %}
+    <div class="page-header">
+        <h1><i class="fas fa-robot"></i> {{ page_title }}</h1>
+        <p class="lead">Real-time analytics and monitoring dashboard</p>
+    </div>
+
+    <div class="dashboard-container">
+        <!-- Statistics Cards -->
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <i class="fas fa-users fa-2x mb-3"></i>
+                    <h3>{{ stats.total_users }}</h3>
+                    <p>Total Users</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card" style="background: linear-gradient(135deg, #198754, #20c997);">
+                    <i class="fas fa-user-check fa-2x mb-3"></i>
+                    <h3>{{ stats.approved_users }}</h3>
+                    <p>Approved Users</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card" style="background: linear-gradient(135deg, #ffc107, #fd7e14);">
+                    <i class="fas fa-clock fa-2x mb-3"></i>
+                    <h3>{{ stats.pending_users }}</h3>
+                    <p>Pending Approval</p>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card" style="background: linear-gradient(135deg, #dc3545, #e83e8c);">
+                    <i class="fas fa-images fa-2x mb-3"></i>
+                    <h3>{{ stats.total_submissions }}</h3>
+                    <p>Total Submissions</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Controls -->
+        <div class="filter-controls">
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <label for="hazardFilter" class="form-label"><strong>Filter by Hazard Type:</strong></label>
+                    <select id="hazardFilter" class="form-select">
+                        <option value="">All Hazards</option>
+                        <option value="cyclone">Cyclone</option>
+                        <option value="tsunami">Tsunami</option>
+                        <option value="flood">Coastal Flooding</option>
+                        <option value="erosion">Coastal Erosion</option>
+                        <option value="pollution">Ocean Pollution</option>
+                        <option value="oil_spill">Oil Spill</option>
+                        <option value="algae_bloom">Algae Bloom</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="daysFilter" class="form-label"><strong>Time Range:</strong></label>
+                    <select id="daysFilter" class="form-select">
+                        <option value="7">Last 7 days</option>
+                        <option value="30" selected>Last 30 days</option>
+                        <option value="90">Last 90 days</option>
+                        <option value="365">Last year</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label"><strong>Actions:</strong></label><br>
+                    <button class="btn btn-primary" onclick="refreshData()">
+                        <i class="fas fa-sync-alt"></i> Refresh Data
+                    </button>
+                    <button class="btn btn-success" onclick="exportData()">
+                        <i class="fas fa-download"></i> Export
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Submissions Map -->
+            <div class="col-md-8">
+                <div class="chart-container">
+                    <h5><i class="fas fa-map-marked-alt"></i> Submission Locations</h5>
+                    <div id="submissionsMap" class="map-container"></div>
+                </div>
+            </div>
+
+            <!-- Pending Users -->
+            <div class="col-md-4">
+                <div class="pending-users">
+                    <h5><i class="fas fa-user-clock"></i> Pending Approvals</h5>
+                    {% for user in pending_users %}
+                    <div class="user-card">
+                        <strong>{{ user.get_full_name }}</strong><br>
+                        <small class="text-muted">{{ user.organization|default:"No organization" }}</small><br>
+                        <small class="text-muted">Registered: {{ user.registration_date|date:"M d, Y" }}</small>
+                        <div class="mt-2">
+                            <a href="/admin/chatbot/telegramuser/{{ user.id }}/change/" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-eye"></i> Review
+                            </a>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted">No pending approvals</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5><i class="fas fa-chart-line"></i> Submission Timeline</h5>
+                    <canvas id="timelineChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-container">
+                    <h5><i class="fas fa-chart-pie"></i> Hazard Types Distribution</h5>
+                    <canvas id="hazardChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Submissions Table -->
+        <div class="submissions-table">
+            <h5 class="p-3 mb-0"><i class="fas fa-list"></i> Recent Submissions</h5>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Submission ID</th>
+                            <th>User</th>
+                            <th>Hazard Type</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for submission in recent_submissions %}
+                        <tr>
+                            <td>
+                                <code>{{ submission.submission_id|truncatechars:8 }}</code>
+                            </td>
+                            <td>
+                                <strong>{{ submission.telegram_user.get_full_name }}</strong><br>
+                                <small class="text-muted">{{ submission.telegram_user.organization|default:"No org" }}</small>
+                            </td>
+                            <td>
+                                {% if submission.hazard_type %}
+                                    <span class="hazard-badge hazard-{{ submission.hazard_type }}">
+                                        {{ submission.get_hazard_type_display }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">Unclassified</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if submission.latitude and submission.longitude %}
+                                    <small>{{ submission.get_location_display }}</small>
+                                {% else %}
+                                    <span class="text-muted">No location</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="status-badge status-{{ submission.processing_status }}">
+                                    {{ submission.get_processing_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <small>{{ submission.submission_time|date:"M d, Y H:i" }}</small>
+                            </td>
+                            <td>
+                                <a href="{% url 'chatbot:submission_detail' submission.submission_id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="/admin/chatbot/imagesubmission/{{ submission.id }}/change/" class="btn btn-sm btn-outline-secondary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No submissions found
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Refresh Button -->
+    <button class="refresh-btn" onclick="refreshData()" title="Refresh Data">
+        <i class="fas fa-sync-alt"></i>
+    </button>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Initialize map
+        let submissionsMap;
+        let timelineChart;
+        let hazardChart;
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeMap();
+            loadCharts();
+            
+            // Setup filter listeners
+            document.getElementById('hazardFilter').addEventListener('change', refreshData);
+            document.getElementById('daysFilter').addEventListener('change', refreshData);
+        });
+
+        function initializeMap() {
+            submissionsMap = L.map('submissionsMap').setView([20.5937, 78.9629], 5); // Center on India
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(submissionsMap);
+            
+            loadMapData();
+        }
+
+        function loadMapData() {
+            const hazardFilter = document.getElementById('hazardFilter').value;
+            const daysFilter = document.getElementById('daysFilter').value;
+            
+            const params = new URLSearchParams();
+            if (hazardFilter) params.append('hazard_type', hazardFilter);
+            if (daysFilter) params.append('days', daysFilter);
+            
+            fetch(`{% url 'chatbot:submissions_map_data' %}?${params}`)
+                .then(response => response.json())
+                .then(data => {
+                    // Clear existing markers
+                    submissionsMap.eachLayer(layer => {
+                        if (layer instanceof L.Marker) {
+                            submissionsMap.removeLayer(layer);
+                        }
+                    });
+                    
+                    // Add new markers
+                    data.submissions.forEach(submission => {
+                        const marker = L.marker([submission.lat, submission.lng])
+                            .bindPopup(`
+                                <div class="popup-content">
+                                    <h6>${submission.title}</h6>
+                                    <p><strong>Description:</strong> ${submission.description}</p>
+                                    <p><strong>Date:</strong> ${new Date(submission.date).toLocaleDateString()}</p>
+                                    <p><strong>Status:</strong> ${submission.status}</p>
+                                    ${submission.image_url ? `<img src="${submission.image_url}" style="max-width: 200px; border-radius: 5px;">` : ''}
+                                </div>
+                            `);
+                        
+                        // Color code markers by hazard type
+                        const hazardColors = {
+                            'cyclone': '#dc3545',
+                            'tsunami': '#fd7e14',
+                            'flood': '#007bff',
+                            'erosion': '#6f42c1',
+                            'pollution': '#198754',
+                            'oil_spill': '#495057',
+                            'algae_bloom': '#20c997',
+                            'other': '#6c757d'
+                        };
+                        
+                        marker.addTo(submissionsMap);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading map data:', error);
+                });
+        }
+
+        function loadCharts() {
+            loadTimelineChart();
+            loadHazardChart();
+        }
+
+        function loadTimelineChart() {
+            const daysFilter = document.getElementById('daysFilter').value;
+            
+            fetch(`{% url 'chatbot:submissions_timeline_data' %}?days=${daysFilter}`)
+                .then(response => response.json())
+                .then(data => {
+                    const ctx = document.getElementById('timelineChart').getContext('2d');
+                    
+                    if (timelineChart) {
+                        timelineChart.destroy();
+                    }
+                    
+                    timelineChart = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: data.timeline.map(item => new Date(item.date).toLocaleDateString()),
+                            datasets: [{
+                                label: 'Daily Submissions',
+                                data: data.timeline.map(item => item.total),
+                                borderColor: '#006994',
+                                backgroundColor: 'rgba(0, 105, 148, 0.1)',
+                                fill: true,
+                                tension: 0.4
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading timeline chart:', error);
+                });
+        }
+
+        function loadHazardChart() {
+            const hazardStats = {{ hazard_stats|safe }};
+            
+            if (hazardStats.length === 0) return;
+            
+            const ctx = document.getElementById('hazardChart').getContext('2d');
+            
+            if (hazardChart) {
+                hazardChart.destroy();
+            }
+            
+            const hazardColors = {
+                'cyclone': '#dc3545',
+                'tsunami': '#fd7e14',
+                'flood': '#007bff',
+                'erosion': '#6f42c1',
+                'pollution': '#198754',
+                'oil_spill': '#495057',
+                'algae_bloom': '#20c997',
+                'other': '#6c757d'
+            };
+            
+            hazardChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: hazardStats.map(item => item.hazard_type || 'Unclassified'),
+                    datasets: [{
+                        data: hazardStats.map(item => item.count),
+                        backgroundColor: hazardStats.map(item => hazardColors[item.hazard_type] || '#6c757d')
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        function refreshData() {
+            loadMapData();
+            loadCharts();
+            
+            // Show loading indicator
+            const refreshBtn = document.querySelector('.refresh-btn');
+            refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            
+            setTimeout(() => {
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+            }, 1000);
+        }
+
+        function exportData() {
+            // Implement data export functionality
+            alert('Export functionality will be implemented based on requirements');
+        }
+    </script>
+{% endblock %}

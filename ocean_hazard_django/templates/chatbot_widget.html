@@ -1,0 +1,232 @@
+<!-- Simple Chatbot Widget -->
+<div id="chatbot-container">
+    <!-- Toggle Button -->
+    <button id="chatbot-toggle" onclick="toggleChatWindow()">
+        <i class="fas fa-comments"></i>
+    </button>
+    
+    <!-- Chat Window -->
+    <div id="chatbot-window" class="card d-none" style="position: fixed; bottom: 100px; right: 30px; z-index: 1001;">
+        <!-- Header -->
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-robot me-2"></i>Sagar Setu AI</span>
+            <button class="btn btn-sm text-white" onclick="toggleChatWindow()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <!-- Messages Area -->
+        <div id="chatbot-messages" class="card-body">
+            <div class="message-assistant">
+                <strong>🌊 Welcome to Sagar Setu!</strong><br>
+                <small class="text-muted">
+                    I'm your AI assistant. I can help with:<br>
+                    • Ocean hazard reporting<br>
+                    • Platform navigation<br>
+                    • Safety information<br>
+                    • Account questions<br><br>
+                    What would you like to know?
+                </small>
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="card-footer">
+            <div class="d-flex gap-2">
+                <input type="text" id="chatbot-input" class="form-control" 
+                       placeholder="Type your message..." onkeypress="if(event.key==='Enter') sendChatMessage();" />
+                <button id="chatbot-send" class="btn btn-primary" onclick="sendChatMessage();">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Simple Toggle Button */
+#chatbot-toggle {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    width: 60px;
+    height: 60px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    color: white;
+    font-size: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    z-index: 1000;
+    box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+}
+
+#chatbot-toggle:hover {
+    transform: scale(1.05);
+}
+
+/* Simple Window */
+#chatbot-window {
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+    width: 380px;
+    height: 500px;
+}
+
+/* Simple Messages Area */
+#chatbot-messages {
+    height: 350px;
+    overflow-y: auto;
+    padding: 15px;
+    background: #f8f9fa;
+}
+
+#chatbot-messages::-webkit-scrollbar {
+    width: 4px;
+}
+
+#chatbot-messages::-webkit-scrollbar-thumb {
+    background: #667eea;
+    border-radius: 2px;
+}
+
+/* Simple Message Styling */
+.message-user {
+    background: #667eea;
+    color: white;
+    padding: 10px 15px;
+    border-radius: 18px 18px 5px 18px;
+    max-width: 75%;
+    margin-left: auto;
+    margin-bottom: 10px;
+    word-wrap: break-word;
+}
+
+.message-assistant {
+    background: white;
+    color: #333;
+    padding: 10px 15px;
+    border-radius: 18px 18px 18px 5px;
+    max-width: 85%;
+    margin-bottom: 10px;
+    word-wrap: break-word;
+    border: 1px solid #e9ecef;
+}
+
+/* Simple Input */
+#chatbot-input {
+    border: 1px solid #ddd;
+    border-radius: 20px;
+    padding: 10px 15px;
+    font-size: 14px;
+}
+
+#chatbot-input:focus {
+    border-color: #667eea;
+    outline: none;
+}
+
+#chatbot-send {
+    background: #667eea;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+}
+
+#chatbot-send:hover {
+    background: #5a6fd8;
+}
+
+/* Simple Header */
+.card-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-bottom: none;
+}
+
+/* Simple Footer */
+.card-footer {
+    background: white;
+    border-top: 1px solid #e9ecef;
+    padding: 15px;
+}
+</style>
+
+<script>
+function toggleChatWindow() {
+    console.log('Toggle chat window called');
+    const chatWindow = document.getElementById('chatbot-window');
+    if (chatWindow) {
+        chatWindow.classList.toggle('d-none');
+    }
+}
+
+async function sendChatMessage() {
+    console.log('Send chat message called');
+    const input = document.getElementById('chatbot-input');
+    const messagesDiv = document.getElementById('chatbot-messages');
+    
+    if (!input || !messagesDiv) {
+        console.error('Input or messages div not found');
+        return;
+    }
+    
+    const message = input.value.trim();
+    if (!message) return;
+    
+    // Add user message
+    const userMessageDiv = document.createElement('div');
+    userMessageDiv.className = 'message-user';
+    userMessageDiv.textContent = message;
+    messagesDiv.appendChild(userMessageDiv);
+    
+    // Clear input
+    input.value = '';
+    
+    // Scroll to bottom
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    
+    try {
+        // Send to AI
+        const response = await fetch('/api/chatbot/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ message: message })
+        });
+        
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
+        }
+        
+        const data = await response.json();
+        
+        // Add AI response
+        const aiMessageDiv = document.createElement('div');
+        aiMessageDiv.className = 'message-assistant';
+        aiMessageDiv.innerHTML = '<strong>🤖 AI:</strong><br>' + data.response;
+        messagesDiv.appendChild(aiMessageDiv);
+        
+    } catch (error) {
+        console.error('Error:', error);
+        
+        // Add error message
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'message-assistant';
+        errorDiv.innerHTML = '<strong>🤖 AI:</strong><br>Sorry, I encountered an error. Please try again.';
+        messagesDiv.appendChild(errorDiv);
+    }
+    
+    // Scroll to bottom
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+// Simple fallback function
+window.toggleChatbot = toggleChatWindow;
+window.sendMessage = sendChatMessage;
+
+console.log('Simple chatbot script loaded');
+</script>

@@ -1,0 +1,234 @@
+{% load static %}
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In with Google - Sagar Setu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .auth-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 500px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .auth-header {
+            background: linear-gradient(135deg, #4285f4, #34a853);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+
+        .google-icon {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .google-icon svg {
+            width: 50px;
+            height: 50px;
+        }
+
+        .auth-header h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        .auth-body {
+            padding: 40px 30px;
+        }
+
+        .permission-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .permission-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #4285f4, #34a853);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.2rem;
+        }
+
+        .permission-text {
+            flex: 1;
+        }
+
+        .permission-text strong {
+            display: block;
+            color: #333;
+            font-size: 1rem;
+            margin-bottom: 3px;
+        }
+
+        .permission-text small {
+            color: #666;
+            font-size: 0.85rem;
+        }
+
+        .btn-authorize {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #4285f4, #34a853);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 20px;
+        }
+
+        .btn-authorize:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(66, 133, 244, 0.4);
+        }
+
+        .btn-cancel {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-cancel:hover {
+            border-color: #999;
+            color: #333;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #4285f4;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .info-box p {
+            margin: 0;
+            color: #333;
+            font-size: 0.9rem;
+        }
+
+        .brand-footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-header">
+            <div class="google-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    <path fill="none" d="M0 0h48v48H0z"/>
+                </svg>
+            </div>
+            <h1>Sign in with Google</h1>
+            <p style="margin-top: 10px; opacity: 0.9;">Gmail से लॉगिन करें</p>
+        </div>
+
+        <div class="auth-body">
+            <h3 style="color: #333; font-size: 1.3rem; font-weight: 700; margin-bottom: 20px;">
+                <i class="fas fa-lock me-2" style="color: #4285f4;"></i>
+                Sagar Setu wants to access your Google Account
+            </h3>
+
+            <div class="permission-item">
+                <div class="permission-icon">
+                    <i class="fas fa-envelope"></i>
+                </div>
+                <div class="permission-text">
+                    <strong>Email Address</strong>
+                    <small>To create and manage your account</small>
+                </div>
+            </div>
+
+            <div class="permission-item">
+                <div class="permission-icon">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="permission-text">
+                    <strong>Basic Profile Information</strong>
+                    <small>Name and profile picture</small>
+                </div>
+            </div>
+
+            <div class="info-box">
+                <p>
+                    <i class="fas fa-shield-alt me-2"></i>
+                    <strong>Secure & Safe:</strong> Sagar Setu uses industry-standard OAuth 2.0 authentication. 
+                    We never see or store your Google password.
+                </p>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-authorize">
+                    <i class="fas fa-check-circle me-2"></i>
+                    Continue with Google
+                </button>
+            </form>
+
+            <a href="{% url 'home' %}" class="btn btn-cancel text-decoration-none d-block text-center">
+                <i class="fas fa-times me-2"></i>
+                Cancel
+            </a>
+        </div>
+
+        <div class="brand-footer">
+            <strong style="color: #1e3c72;">सागर सेतु</strong> - Ocean Hazard Monitoring Platform
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

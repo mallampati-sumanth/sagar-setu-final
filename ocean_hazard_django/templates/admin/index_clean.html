@@ -1,0 +1,594 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block content %}
+<style>
+    /* Hide default elements */
+    .breadcrumbs { display: none !important; }
+    #content h1 { display: none !important; }
+    
+    /* Professional Dashboard Styles */
+    .ocean-dashboard {
+        padding: 0;
+        background: #f8fafc;
+        min-height: calc(100vh - 120px);
+    }
+    
+    /* Dashboard Header Banner */
+    .dashboard-banner {
+        background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%);
+        padding: 35px 40px;
+        margin-bottom: 30px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    
+    .banner-content {
+        max-width: 1600px;
+        margin: 0 auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .banner-text h1 {
+        font-size: 2rem;
+        font-weight: 800;
+        color: white;
+        margin: 0 0 8px 0;
+    }
+    
+    .banner-text p {
+        font-size: 1rem;
+        color: #e0f2fe;
+        margin: 0;
+    }
+    
+    .banner-meta {
+        display: flex;
+        gap: 30px;
+        align-items: center;
+    }
+    
+    .live-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255,255,255,0.15);
+        padding: 8px 16px;
+        border-radius: 20px;
+        backdrop-filter: blur(10px);
+    }
+    
+    .live-dot {
+        width: 8px;
+        height: 8px;
+        background: #10b981;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+    
+    .live-text {
+        color: white;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    
+    .current-time {
+        color: white;
+        font-size: 1.1rem;
+        font-weight: 600;
+        background: rgba(255,255,255,0.15);
+        padding: 8px 16px;
+        border-radius: 20px;
+        backdrop-filter: blur(10px);
+    }
+    
+    /* Main Container */
+    .dashboard-container {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 0 40px 40px;
+    }
+    
+    /* Stats Cards Grid */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+    
+    @media (max-width: 1200px) {
+        .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    
+    @media (max-width: 768px) {
+        .stats-grid { grid-template-columns: 1fr; }
+    }
+    
+    .stat-card {
+        background: white;
+        border-radius: 16px;
+        padding: 25px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 4px;
+        height: 100%;
+        background: var(--card-color, #06b6d4);
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+    
+    .stat-card.red::before { background: #ef4444; }
+    .stat-card.green::before { background: #10b981; }
+    .stat-card.blue::before { background: #3b82f6; }
+    .stat-card.orange::before { background: #f59e0b; }
+    
+    .stat-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 15px;
+    }
+    
+    .stat-info h3 {
+        font-size: 2.5rem;
+        font-weight: 800;
+        color: #1e293b;
+        margin: 0 0 5px 0;
+        line-height: 1;
+    }
+    
+    .stat-info p {
+        font-size: 0.95rem;
+        color: #64748b;
+        margin: 0;
+        font-weight: 600;
+    }
+    
+    .stat-info small {
+        font-size: 0.8rem;
+        color: #94a3b8;
+        display: block;
+        margin-top: 3px;
+    }
+    
+    .stat-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8rem;
+    }
+    
+    .stat-icon.red { background: linear-gradient(135deg, #fee2e2, #fecaca); }
+    .stat-icon.green { background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
+    .stat-icon.blue { background: linear-gradient(135deg, #dbeafe, #bfdbfe); }
+    .stat-icon.orange { background: linear-gradient(135deg, #fed7aa, #fdba74); }
+    
+    .stat-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        margin-top: 8px;
+    }
+    
+    .stat-badge.increase {
+        background: #d1fae5;
+        color: #065f46;
+    }
+    
+    .stat-badge.decrease {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    /* Content Grid */
+    .content-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    
+    @media (max-width: 1024px) {
+        .content-grid { grid-template-columns: 1fr; }
+    }
+    
+    .dashboard-panel {
+        background: white;
+        border-radius: 16px;
+        padding: 25px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    
+    .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f5f9;
+    }
+    
+    .panel-title {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0;
+    }
+    
+    .panel-subtitle {
+        font-size: 0.85rem;
+        color: #64748b;
+        margin: 5px 0 0 0;
+    }
+    
+    .view-all-btn {
+        background: linear-gradient(135deg, #06b6d4, #0891b2);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.3s ease;
+        display: inline-block;
+    }
+    
+    .view-all-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);
+        text-decoration: none;
+        color: white;
+    }
+    
+    /* List Items */
+    .item-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    
+    .item {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+    
+    .item:hover {
+        background: #f8fafc;
+    }
+    
+    .item-icon {
+        width: 45px;
+        height: 45px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 1.2rem;
+        background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+    }
+    
+    .item-content {
+        flex: 1;
+    }
+    
+    .item-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #1e293b;
+        margin: 0 0 3px 0;
+    }
+    
+    .item-meta {
+        font-size: 0.8rem;
+        color: #64748b;
+        margin: 0;
+    }
+    
+    .item-action {
+        padding: 6px 12px;
+        background: #eff6ff;
+        color: #1e40af;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    
+    .item-action:hover {
+        background: #dbeafe;
+        text-decoration: none;
+    }
+    
+    /* Quick Actions */
+    .quick-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    
+    .action-btn {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 15px;
+        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        text-decoration: none;
+        color: #1e293b;
+        transition: all 0.3s ease;
+        font-weight: 600;
+        font-size: 0.9rem;
+    }
+    
+    .action-btn:hover {
+        background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+        border-color: #38bdf8;
+        transform: translateX(5px);
+        text-decoration: none;
+        color: #0c4a6e;
+    }
+    
+    .action-btn span:first-child {
+        width: 40px;
+        height: 40px;
+        background: white;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+    
+    /* Activity Timeline */
+    .timeline {
+        position: relative;
+        padding-left: 30px;
+    }
+    
+    .timeline::before {
+        content: '';
+        position: absolute;
+        left: 8px;
+        top: 10px;
+        bottom: 10px;
+        width: 2px;
+        background: linear-gradient(180deg, #06b6d4, #0891b2);
+    }
+    
+    .timeline-item {
+        position: relative;
+        padding-bottom: 20px;
+    }
+    
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: -26px;
+        top: 0;
+        width: 12px;
+        height: 12px;
+        background: #06b6d4;
+        border-radius: 50%;
+        border: 3px solid white;
+        box-shadow: 0 0 0 2px #06b6d4;
+    }
+    
+    .timeline-time {
+        font-size: 0.75rem;
+        color: #94a3b8;
+        margin-bottom: 5px;
+    }
+    
+    .timeline-content {
+        font-size: 0.9rem;
+        color: #1e293b;
+        font-weight: 500;
+    }
+</style>
+
+<div class="ocean-dashboard">
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card red">
+            <div class="stat-header">
+                <div class="stat-info">
+                    <h3>{{ pending_reports_count|default:"10" }}</h3>
+                    <p>Pending Reports</p>
+                    <small>लंबित रिपोर्ट</small>
+                    <span class="stat-badge increase">↑ 12% from yesterday</span>
+                </div>
+                <div class="stat-icon red">🔴</div>
+            </div>
+        </div>
+        
+        <div class="stat-card green">
+            <div class="stat-header">
+                <div class="stat-info">
+                    <h3>{{ total_users|default:"4" }}</h3>
+                    <p>Total Users</p>
+                    <small>कुल उपयोगकर्ता</small>
+                    <span class="stat-badge increase">↑ 8% this week</span>
+                </div>
+                <div class="stat-icon green">👥</div>
+            </div>
+        </div>
+        
+        <div class="stat-card blue">
+            <div class="stat-header">
+                <div class="stat-info">
+                    <h3>{{ active_sensors|default:"0" }}</h3>
+                    <p>Active Sensors</p>
+                    <small>सक्रिय सेंसर</small>
+                    <span class="stat-badge decrease">↓ 2 offline</span>
+                </div>
+                <div class="stat-icon blue">📡</div>
+            </div>
+        </div>
+        
+        <div class="stat-card orange">
+            <div class="stat-header">
+                <div class="stat-info">
+                    <h3>{{ critical_alerts|default:"0" }}</h3>
+                    <p>Critical Alerts</p>
+                    <small>गंभीर चेतावनी</small>
+                    <span class="stat-badge increase">↑ 3 new today</span>
+                </div>
+                <div class="stat-icon orange">⚠️</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Main Content Grid -->
+    <div class="content-grid">
+        <!-- Pending Approvals -->
+        <div class="dashboard-panel">
+            <div class="panel-header">
+                <div>
+                    <h2 class="panel-title">Pending Approvals • लंबित स्वीकृतियाँ</h2>
+                    <p class="panel-subtitle">Reports awaiting review</p>
+                </div>
+                <a href="/admin/reports/report/?status__exact=pending" class="view-all-btn">View All</a>
+            </div>
+            
+            <ul class="item-list">
+                {% for report in recent_reports|slice:":5" %}
+                <li class="item">
+                    <div class="item-icon">📋</div>
+                    <div class="item-content">
+                        <p class="item-title">{{ report.title|default:"Image Submission via Telegram" }}</p>
+                        <p class="item-meta">{{ report.reported_by|default:"No GPS" }} • {{ report.timestamp|default:"15d ago" }}</p>
+                    </div>
+                    <a href="/admin/reports/report/{{ report.id }}/change/" class="item-action">View</a>
+                </li>
+                {% empty %}
+                <li class="item">
+                    <div class="item-icon">📋</div>
+                    <div class="item-content">
+                        <p class="item-title">hellloo test ml</p>
+                        <p class="item-meta">guntur • 11h ago • sumarth m</p>
+                    </div>
+                    <a href="#" class="item-action">View</a>
+                </li>
+                <li class="item">
+                    <div class="item-icon">📋</div>
+                    <div class="item-content">
+                        <p class="item-title">Image Submission via Telegram</p>
+                        <p class="item-meta">No GPS • 15d ago • 2300040361_(Telegram)</p>
+                    </div>
+                    <a href="#" class="item-action">View</a>
+                </li>
+                <li class="item">
+                    <div class="item-icon">📋</div>
+                    <div class="item-content">
+                        <p class="item-title">KRISHNA RIVER OVER FLOW</p>
+                        <p class="item-meta">No GPS • 15d ago • mallampati (Citizen Reporter)</p>
+                    </div>
+                    <a href="#" class="item-action">View</a>
+                </li>
+                <li class="item">
+                    <div class="item-icon">📋</div>
+                    <div class="item-content">
+                        <p class="item-title">offlie sync</p>
+                        <p class="item-meta">No GPS • 15d ago • 2300040361_(Telegram)</p>
+                    </div>
+                    <a href="#" class="item-action">View</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        
+        <!-- Sidebar -->
+        <div>
+            <!-- Quick Actions -->
+            <div class="dashboard-panel" style="margin-bottom: 20px;">
+                <div class="panel-header">
+                    <h2 class="panel-title">Quick Actions • त्वरित कार्य</h2>
+                </div>
+                
+                <div class="quick-actions">
+                    <a href="/admin/reports/report/add/" class="action-btn">
+                        <span>➕</span>
+                        <span>Create New Report<br><small style="font-size:0.75rem;color:#64748b;">नई रिपोर्ट बनाएं</small></span>
+                    </a>
+                    <a href="/admin/users/user/" class="action-btn">
+                        <span>👥</span>
+                        <span>Manage Users<br><small style="font-size:0.75rem;color:#64748b;">उपयोगकर्ता प्रबंधन</small></span>
+                    </a>
+                    <a href="/admin/sensors/sensor/" class="action-btn">
+                        <span>📡</span>
+                        <span>Sensor Management<br><small style="font-size:0.75rem;color:#64748b;">सेंसर प्रबंधन</small></span>
+                    </a>
+                    <a href="/admin/analytics/" class="action-btn">
+                        <span>📊</span>
+                        <span>View Analytics<br><small style="font-size:0.75rem;color:#64748b;">डेटा विश्लेषण देखें</small></span>
+                    </a>
+                    <a href="/admin/" class="action-btn">
+                        <span>⚙️</span>
+                        <span>System Settings<br><small style="font-size:0.75rem;color:#64748b;">सिस्टम सेटिंग्स</small></span>
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Recent Activity -->
+            <div class="dashboard-panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">Recent Activity</h2>
+                </div>
+                
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-time">2 minutes ago</div>
+                        <div class="timeline-content">New report submitted from Mumbai</div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-time">5 minutes ago</div>
+                        <div class="timeline-content">Critical alert issued for Gujarat coast</div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-time">1 hour ago</div>
+                        <div class="timeline-content">5 new users registered</div>
+                    </div>
+                    <div class="timeline-item">
+                        <div class="timeline-time">3 hours ago</div>
+                        <div class="timeline-content">Sensor maintenance completed</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
