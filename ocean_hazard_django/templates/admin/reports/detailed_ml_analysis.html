@@ -1,0 +1,695 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls static %}
+
+{% block title %}Detailed ML Analysis - {{ report.id }}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    .ml-analysis-container {
+        background: #f8fafc;
+        min-height: 100vh;
+        padding: 0;
+    }
+    
+    .analysis-header {
+        background: linear-gradient(135deg, #1e40af 0%, #0ea5e9 100%);
+        color: white;
+        padding: 40px 30px;
+        margin: 0;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .analysis-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 400px;
+        height: 100%;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><path d="M0,100 Q200,50 400,100 L400,300 L0,300 Z" fill="rgba(255,255,255,0.1)"/></svg>');
+        background-size: cover;
+    }
+    
+    .header-content {
+        position: relative;
+        z-index: 2;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    
+    .analysis-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 30px;
+    }
+    
+    .report-info {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .info-card {
+        background: rgba(255,255,255,0.95);
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    }
+    
+    .score-display {
+        text-align: center;
+        background: linear-gradient(135deg, #28a745, #20c997);
+        color: white;
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 25px;
+    }
+    
+    .score-circle {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, #fff 0deg, #fff calc(var(--score) * 3.6deg), rgba(255,255,255,0.3) calc(var(--score) * 3.6deg), rgba(255,255,255,0.3) 360deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 15px;
+        position: relative;
+    }
+    
+    .score-inner {
+        width: 100px;
+        height: 100px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.8em;
+        font-weight: bold;
+    }
+    
+    .analysis-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .analysis-section {
+        background: rgba(255,255,255,0.95);
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    }
+    
+    .section-title {
+        font-size: 1.3em;
+        font-weight: bold;
+        margin-bottom: 15px;
+        color: #333;
+        border-bottom: 2px solid #0066cc;
+        padding-bottom: 8px;
+    }
+    
+    .metric-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .metric-item:last-child {
+        border-bottom: none;
+    }
+    
+    .metric-label {
+        font-weight: 500;
+        color: #555;
+    }
+    
+    .metric-value {
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .score-badge {
+        padding: 4px 12px;
+        border-radius: 15px;
+        color: white;
+        font-size: 0.9em;
+        font-weight: bold;
+    }
+    
+    .score-high { background: #28a745; }
+    .score-medium { background: #ffc107; }
+    .score-low { background: #dc3545; }
+    
+    .recommendations {
+        background: rgba(255,255,255,0.95);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .recommendation-item {
+        background: #f8f9fa;
+        border-left: 4px solid #0066cc;
+        padding: 12px 15px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+        transition: all 0.3s ease;
+    }
+    
+    .recommendation-item:hover {
+        background: #e9ecef;
+        transform: translateX(5px);
+    }
+    
+    .recommendation-critical {
+        border-left-color: #dc3545;
+        background: #f8d7da;
+    }
+    
+    .recommendation-warning {
+        border-left-color: #ffc107;
+        background: #fff3cd;
+    }
+    
+    .recommendation-success {
+        border-left-color: #28a745;
+        background: #d4edda;
+    }
+    
+    .image-analysis {
+        background: rgba(255,255,255,0.95);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .image-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin-top: 15px;
+    }
+    
+    .image-item {
+        border: 2px solid #ddd;
+        border-radius: 8px;
+        overflow: hidden;
+        transition: all 0.3s ease;
+    }
+    
+    .image-item:hover {
+        border-color: #0066cc;
+        transform: scale(1.02);
+    }
+    
+    .image-item img {
+        width: 100%;
+        height: 150px;
+        object-fit: cover;
+    }
+    
+    .image-info {
+        padding: 10px;
+        background: #f8f9fa;
+        font-size: 0.9em;
+    }
+    
+    .similar-reports {
+        background: rgba(255,255,255,0.95);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 25px;
+    }
+    
+    .similar-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px;
+        background: #f8f9fa;
+        margin-bottom: 10px;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+    }
+    
+    .similar-item:hover {
+        background: #e9ecef;
+        transform: translateX(3px);
+    }
+    
+    .action-panel {
+        background: linear-gradient(135deg, #0066cc 0%, #20b2aa 100%);
+        color: white;
+        border-radius: 15px;
+        padding: 25px;
+        text-align: center;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 20px;
+    }
+    
+    .action-btn {
+        background: rgba(255,255,255,0.2);
+        color: white;
+        padding: 12px 25px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-radius: 25px;
+        font-size: 1em;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.3s ease;
+    }
+    
+    .action-btn:hover {
+        background: rgba(255,255,255,0.3);
+        border-color: rgba(255,255,255,0.5);
+        transform: translateY(-2px);
+        color: white;
+        text-decoration: none;
+    }
+    
+    .action-btn.primary {
+        background: #28a745;
+        border-color: #28a745;
+    }
+    
+    .action-btn.primary:hover {
+        background: #218838;
+        border-color: #218838;
+    }
+    
+    .action-btn.danger {
+        background: #dc3545;
+        border-color: #dc3545;
+    }
+    
+    .action-btn.danger:hover {
+        background: #c82333;
+        border-color: #c82333;
+    }
+    
+    .analysis-timestamp {
+        text-align: center;
+        color: rgba(255,255,255,0.8);
+        font-size: 0.9em;
+        margin-bottom: 15px;
+    }
+    
+    @media (max-width: 768px) {
+        .report-info,
+        .analysis-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .action-buttons {
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .image-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ml-analysis-container">
+    <div class="analysis-header">
+        <h1>🤖 Detailed ML Analysis</h1>
+        <h2>Report: {{ report.id }} - {{ report.get_report_type_display }}</h2>
+        <div class="analysis-timestamp">
+            Analysis generated on {{ analysis.timestamp|date:"F j, Y \a\t g:i A" }}
+        </div>
+    </div>
+    
+    <!-- Overall Scores -->
+    <div class="score-display">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: center;">
+            <div>
+                <div class="score-circle" style="--score: {{ analysis.overall_score|floatformat:0 }}">
+                    <div class="score-inner">
+                        {{ analysis.overall_score|floatformat:1 }}%
+                    </div>
+                </div>
+                <h3>Overall Score</h3>
+            </div>
+            <div>
+                <div class="score-circle" style="--score: {{ analysis.confidence|floatformat:0 }}">
+                    <div class="score-inner">
+                        {{ analysis.confidence|floatformat:1 }}%
+                    </div>
+                </div>
+                <h3>Confidence Level</h3>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Report Information -->
+    <div class="report-info">
+        <div class="info-card">
+            <h3>📋 Report Details</h3>
+            <div class="metric-item">
+                <span class="metric-label">Report ID:</span>
+                <span class="metric-value">{{ report.id }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Type:</span>
+                <span class="metric-value">{{ report.get_report_type_display }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Severity:</span>
+                <span class="metric-value">{{ report.get_severity_display }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Status:</span>
+                <span class="metric-value">{{ report.get_status_display }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Location:</span>
+                <span class="metric-value">{{ report.location|truncatechars:30 }}</span>
+            </div>
+        </div>
+        
+        <div class="info-card">
+            <h3>⏰ Timeline</h3>
+            <div class="metric-item">
+                <span class="metric-label">Reported:</span>
+                <span class="metric-value">{{ report.date_reported|date:"M j, Y g:i A" }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Time Ago:</span>
+                <span class="metric-value">{{ report.date_reported|timesince }}</span>
+            </div>
+            {% if report.verified %}
+            <div class="metric-item">
+                <span class="metric-label">Verified:</span>
+                <span class="metric-value">{{ report.date_verified|date:"M j, Y g:i A" }}</span>
+            </div>
+            {% endif %}
+            <div class="metric-item">
+                <span class="metric-label">Reporter:</span>
+                <span class="metric-value">{{ report.reporter_name|default:"Anonymous" }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Analysis Results -->
+    <div class="analysis-grid">
+        <!-- Text Analysis -->
+        <div class="analysis-section">
+            <div class="section-title">📝 Text Analysis</div>
+            {% with text_analysis=analysis.analysis_results.text %}
+            <div class="metric-item">
+                <span class="metric-label">Overall Score:</span>
+                <span class="score-badge {% if text_analysis.overall_text_score > 0.7 %}score-high{% elif text_analysis.overall_text_score > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ text_analysis.overall_text_score|floatformat:1 }}%
+                </span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Credibility:</span>
+                <span class="score-badge {% if text_analysis.credibility_score > 0.7 %}score-high{% elif text_analysis.credibility_score > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ text_analysis.credibility_score|floatformat:1 }}%
+                </span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Urgency Level:</span>
+                <span class="score-badge {% if text_analysis.urgency_score > 0.7 %}score-high{% elif text_analysis.urgency_score > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ text_analysis.urgency_score|floatformat:1 }}%
+                </span>
+            </div>
+            {% if text_analysis.predicted_hazard_type %}
+            <div class="metric-item">
+                <span class="metric-label">Predicted Type:</span>
+                <span class="metric-value">{{ text_analysis.predicted_hazard_type|title|replace:"_":" " }}</span>
+            </div>
+            {% endif %}
+            {% endwith %}
+        </div>
+        
+        <!-- Location Analysis -->
+        <div class="analysis-section">
+            <div class="section-title">📍 Location Analysis</div>
+            {% with location_analysis=analysis.analysis_results.location %}
+            <div class="metric-item">
+                <span class="metric-label">Coordinates Valid:</span>
+                <span class="score-badge {% if location_analysis.coordinate_validity %}score-high{% else %}score-low{% endif %}">
+                    {% if location_analysis.coordinate_validity %}✅ Yes{% else %}❌ No{% endif %}
+                </span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Coastal Proximity:</span>
+                <span class="score-badge {% if location_analysis.coastal_proximity > 0.7 %}score-high{% elif location_analysis.coastal_proximity > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ location_analysis.coastal_proximity|floatformat:1 }}%
+                </span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Risk Zone:</span>
+                <span class="metric-value">{{ location_analysis.risk_zone_assessment|title|replace:"_":" " }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Accessibility:</span>
+                <span class="score-badge {% if location_analysis.accessibility_score > 0.7 %}score-high{% elif location_analysis.accessibility_score > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ location_analysis.accessibility_score|floatformat:1 }}%
+                </span>
+            </div>
+            {% endwith %}
+        </div>
+        
+        <!-- Image Analysis -->
+        <div class="analysis-section">
+            <div class="section-title">📷 Image Analysis</div>
+            {% with image_analysis=analysis.analysis_results.images %}
+            <div class="metric-item">
+                <span class="metric-label">Total Images:</span>
+                <span class="metric-value">{{ image_analysis.image_count }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Geotagged:</span>
+                <span class="score-badge {% if image_analysis.geotagged_count > 0 %}score-high{% else %}score-low{% endif %}">
+                    {{ image_analysis.geotagged_count }}/{{ image_analysis.image_count }}
+                </span>
+            </div>
+            {% if image_analysis.overall_image_score %}
+            <div class="metric-item">
+                <span class="metric-label">Authenticity:</span>
+                <span class="score-badge {% if image_analysis.overall_image_score > 0.7 %}score-high{% elif image_analysis.overall_image_score > 0.4 %}score-medium{% else %}score-low{% endif %}">
+                    {{ image_analysis.overall_image_score|floatformat:1 }}%
+                </span>
+            </div>
+            {% endif %}
+            {% if image_analysis.geotagged_percentage %}
+            <div class="metric-item">
+                <span class="metric-label">Geotag Rate:</span>
+                <span class="metric-value">{{ image_analysis.geotagged_percentage|floatformat:1 }}%</span>
+            </div>
+            {% endif %}
+            {% endwith %}
+        </div>
+        
+        <!-- Historical Analysis -->
+        <div class="analysis-section">
+            <div class="section-title">📊 Historical Context</div>
+            {% with historical_analysis=analysis.analysis_results.historical %}
+            <div class="metric-item">
+                <span class="metric-label">Similar Nearby:</span>
+                <span class="metric-value">{{ historical_analysis.similar_reports_nearby }}</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Duplicate Risk:</span>
+                <span class="score-badge {% if historical_analysis.duplicate_probability > 0.6 %}score-high{% elif historical_analysis.duplicate_probability > 0.3 %}score-medium{% else %}score-low{% endif %}">
+                    {{ historical_analysis.duplicate_probability|floatformat:1 }}%
+                </span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Incident Frequency:</span>
+                <span class="metric-value">{{ historical_analysis.incident_frequency|floatformat:2 }}</span>
+            </div>
+            {% endwith %}
+        </div>
+    </div>
+    
+    <!-- ML Recommendations -->
+    <div class="recommendations">
+        <div class="section-title">🎯 ML Recommendations</div>
+        {% for recommendation in analysis.recommendations %}
+        <div class="recommendation-item 
+            {% if 'HIGH CONFIDENCE' in recommendation %}recommendation-success
+            {% elif 'LOW CONFIDENCE' in recommendation %}recommendation-critical
+            {% elif 'MEDIUM CONFIDENCE' in recommendation %}recommendation-warning
+            {% endif %}">
+            {{ recommendation }}
+        </div>
+        {% empty %}
+        <div class="recommendation-item">
+            No specific recommendations generated
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Images Display -->
+    {% if report.images.exists %}
+    <div class="image-analysis">
+        <div class="section-title">🖼️ Attached Images Analysis</div>
+        <div class="image-grid">
+            {% for image in report.images.all %}
+            <div class="image-item">
+                <img src="{{ image.image.url }}" alt="Report Image">
+                <div class="image-info">
+                    <strong>GPS:</strong> 
+                    {% if image.gps_latitude and image.gps_longitude %}
+                        ✅ {{ image.gps_latitude|floatformat:4 }}, {{ image.gps_longitude|floatformat:4 }}
+                    {% else %}
+                        ❌ No location data
+                    {% endif %}
+                    <br>
+                    {% if image.camera_make %}
+                        <strong>Camera:</strong> {{ image.camera_make }} {{ image.camera_model }}
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Similar Reports -->
+    {% if similar_reports %}
+    <div class="similar-reports">
+        <div class="section-title">🔍 Similar Reports Found</div>
+        {% for similar in similar_reports %}
+        <div class="similar-item">
+            <div>
+                <strong>{{ similar.id }}</strong> - {{ similar.get_report_type_display }}
+                <br><small>{{ similar.location|truncatechars:50 }}</small>
+            </div>
+            <div style="text-align: right;">
+                <small>{{ similar.date_reported|timesince }} ago</small>
+                <br><span class="score-badge {% if similar.verified %}score-high{% else %}score-medium{% endif %}">
+                    {% if similar.verified %}Verified{% else %}Pending{% endif %}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <!-- Action Panel -->
+    <div class="action-panel">
+        <h3>🚀 Recommended Actions</h3>
+        <p>Based on ML analysis, here are the suggested next steps:</p>
+        
+        <div class="action-buttons">
+            {% if analysis.confidence > 0.8 and analysis.overall_score > 0.7 %}
+                <a href="{% url 'admin:reports_report_change' report.pk %}" class="action-btn primary">
+                    ✅ Approve Report
+                </a>
+            {% elif analysis.confidence < 0.5 %}
+                <a href="{% url 'admin:reports_report_change' report.pk %}" class="action-btn danger">
+                    🔍 Investigate Further
+                </a>
+            {% else %}
+                <a href="{% url 'admin:reports_report_change' report.pk %}" class="action-btn">
+                    👀 Manual Review
+                </a>
+            {% endif %}
+            
+            <button onclick="runFreshAnalysis()" class="action-btn">
+                🔄 Re-analyze
+            </button>
+            
+            <a href="{% url 'admin:reports_report_changelist' %}" class="action-btn">
+                📋 Back to Reports
+            </a>
+            
+            <a href="{% url 'admin:batch_ml_analysis' %}" class="action-btn">
+                🚀 Batch Analysis
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+function runFreshAnalysis() {
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '🔄 Analyzing...';
+    btn.disabled = true;
+    
+    // Make AJAX request for fresh analysis
+    fetch(`{% url 'admin:ajax_ml_analyze' report.pk %}`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Reload the page to show fresh results
+            window.location.reload();
+        } else {
+            alert('Analysis failed: ' + data.error);
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    })
+    .catch(error => {
+        alert('Network error occurred');
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    });
+}
+
+// Add smooth scrolling and animations
+document.addEventListener('DOMContentLoaded', function() {
+    // Animate score circles
+    const circles = document.querySelectorAll('.score-circle');
+    circles.forEach(circle => {
+        const score = circle.style.getPropertyValue('--score');
+        circle.style.setProperty('--score', '0');
+        
+        setTimeout(() => {
+            circle.style.transition = 'all 1s ease';
+            circle.style.setProperty('--score', score);
+        }, 500);
+    });
+    
+    // Add intersection observer for animations
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.style.opacity = '1';
+                entry.target.style.transform = 'translateY(0)';
+            }
+        });
+    });
+    
+    document.querySelectorAll('.analysis-section, .recommendations, .image-analysis').forEach(el => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(20px)';
+        el.style.transition = 'all 0.6s ease';
+        observer.observe(el);
+    });
+});
+</script>
+{% endblock %}

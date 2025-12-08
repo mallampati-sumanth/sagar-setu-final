@@ -1,0 +1,551 @@
+{% load static %}
+{% load socialaccount %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Sagar Setu</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 20px 0;
+        }
+
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><path d="M0,400 Q300,300 600,400 T1200,400 V800 H0 Z" fill="rgba(255,255,255,0.03)"/></svg>');
+            background-size: cover;
+            animation: wave 15s ease-in-out infinite;
+        }
+
+        @keyframes wave {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .admin-login-container {
+            position: relative;
+            z-index: 2;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 30px;
+            box-shadow: 0 30px 90px rgba(0,0,0,0.5);
+            overflow: hidden;
+            max-width: 1100px;
+            width: 90%;
+            display: flex;
+        }
+
+        .left-panel {
+            flex: 1;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            padding: 60px 50px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .left-panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 30% 50%, rgba(255,255,255,0.1), transparent 60%);
+            animation: pulse 6s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .left-content {
+            position: relative;
+            z-index: 2;
+        }
+
+        .admin-logo {
+            height: 100px;
+            width: auto;
+            margin-bottom: 30px;
+            filter: drop-shadow(0 8px 20px rgba(0,0,0,0.3));
+        }
+
+        .admin-shield {
+            font-size: 80px;
+            margin-bottom: 30px;
+            background: linear-gradient(135deg, #ffd700, #ffed4e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 4px 15px rgba(255,215,0,0.5));
+        }
+
+        .admin-title {
+            font-size: 2.8rem;
+            font-weight: 800;
+            margin-bottom: 15px;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .admin-subtitle {
+            font-size: 1.4rem;
+            opacity: 0.95;
+            margin-bottom: 40px;
+            line-height: 1.6;
+        }
+
+        .admin-features {
+            text-align: left;
+            margin-top: 40px;
+        }
+
+        .admin-feature-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px 20px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .admin-feature-item:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateX(5px);
+        }
+
+        .admin-feature-icon {
+            font-size: 1.8rem;
+            color: #ffd700;
+        }
+
+        .admin-feature-text {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .right-panel {
+            flex: 1;
+            padding: 60px 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .login-header h2 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #0f2027, #2c5364);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .login-header p {
+            color: #666;
+            font-size: 1.2rem;
+        }
+
+        .security-badge {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            padding: 10px 25px;
+            border-radius: 50px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        .form-label {
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 12px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-label i {
+            color: #7e22ce;
+        }
+
+        .form-control {
+            padding: 18px 20px;
+            font-size: 1.1rem;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            transition: all 0.3s;
+            background: #f8f9fa;
+        }
+
+        .form-control:focus {
+            border-color: #7e22ce;
+            box-shadow: 0 0 0 0.3rem rgba(126, 34, 206, 0.1);
+            background: white;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #999;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .btn-admin-login {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #1e3c72, #7e22ce);
+            color: white;
+            transition: all 0.3s;
+            margin-top: 10px;
+            box-shadow: 0 8px 25px rgba(126, 34, 206, 0.3);
+        }
+
+        .btn-admin-login:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(126, 34, 206, 0.4);
+        }
+
+        .social-login-divider {
+            text-align: center;
+            margin: 30px 0;
+            position: relative;
+        }
+
+        .social-login-divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #e0e0e0;
+        }
+
+        .social-login-divider span {
+            background: white;
+            padding: 0 20px;
+            position: relative;
+            color: #666;
+            font-weight: 600;
+        }
+
+        .btn-google-login {
+            width: 100%;
+            padding: 18px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            background: white;
+            color: #333;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .btn-google-login:hover {
+            border-color: #4285f4;
+            background: #f8f9fa;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(66, 133, 244, 0.2);
+        }
+
+        .btn-google-login img {
+            width: 24px;
+            height: 24px;
+        }
+
+        .admin-info-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 30px;
+        }
+
+        .admin-info-box i {
+            color: #ffc107;
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+
+        .admin-info-box p {
+            margin: 0;
+            color: #856404;
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+
+        .back-link {
+            text-align: center;
+            margin-top: 25px;
+        }
+
+        .back-link a {
+            color: #7e22ce;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1.05rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .back-link a:hover {
+            color: #1e3c72;
+        }
+
+        .errorlist {
+            list-style: none;
+            padding: 0;
+            margin: 15px 0;
+        }
+
+        .errorlist li {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid #dc3545;
+        }
+
+        @media (max-width: 991px) {
+            .admin-login-container {
+                flex-direction: column;
+            }
+            
+            .left-panel {
+                padding: 40px 30px;
+            }
+            
+            .right-panel {
+                padding: 40px 30px;
+            }
+            
+            .admin-title {
+                font-size: 2.2rem;
+            }
+        }
+
+        .govt-seal {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid rgba(255,255,255,0.2);
+        }
+
+        .govt-seal p {
+            font-size: 0.95rem;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .govt-seal strong {
+            font-size: 1.1rem;
+            color: #ffd700;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-login-container">
+        <!-- Left Panel - Official Info -->
+        <div class="left-panel">
+            <div class="left-content">
+                <img src="{% static 'images/logo.png' %}" alt="Sagar Setu Logo" class="admin-logo" onerror="this.style.display='none'">
+                
+                <div class="admin-shield">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                
+                <h1 class="admin-title">
+                    सागर सेतु<br>Admin Panel
+                </h1>
+                
+                <p class="admin-subtitle">
+                    सरकारी अधिकारी लॉगिन पोर्टल<br>
+                    <span style="font-size: 1.1rem;">Government Officials Login Portal</span>
+                </p>
+
+                <div class="admin-features">
+                    <div class="admin-feature-item">
+                        <i class="fas fa-chart-line admin-feature-icon"></i>
+                        <span class="admin-feature-text">सभी डेटा एनालिसिस / Full Data Analytics</span>
+                    </div>
+                    
+                    <div class="admin-feature-item">
+                        <i class="fas fa-exclamation-triangle admin-feature-icon"></i>
+                        <span class="admin-feature-text">खतरे की रिपोर्ट देखें / View Hazard Reports</span>
+                    </div>
+                    
+                    <div class="admin-feature-item">
+                        <i class="fas fa-bell admin-feature-icon"></i>
+                        <span class="admin-feature-text">चेतावनी भेजें / Send Alerts</span>
+                    </div>
+                    
+                    <div class="admin-feature-item">
+                        <i class="fas fa-users-cog admin-feature-icon"></i>
+                        <span class="admin-feature-text">यूज़र मैनेजमेंट / User Management</span>
+                    </div>
+                </div>
+
+                <div class="govt-seal">
+                    <p>Authorized Access Only</p>
+                    <p><strong>INCOIS • Coast Guard • Navy • Fisheries Dept</strong></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Panel - Login Form -->
+        <div class="right-panel">
+            <div class="login-header">
+                <h2>Admin Login</h2>
+                <p>अधिकारी लॉगिन / Official Access</p>
+                
+                <div class="security-badge">
+                    <i class="fas fa-lock"></i>
+                    Secure Encrypted Connection
+                </div>
+            </div>
+
+            {% if form.errors %}
+                <div class="alert alert-danger" role="alert">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <strong>गलत जानकारी / Invalid Credentials</strong><br>
+                    Please check your username and password.
+                </div>
+            {% endif %}
+
+            <form method="post" action="{{ app_path }}">
+                {% csrf_token %}
+                
+                <div class="form-group">
+                    <label class="form-label" for="id_username">
+                        <i class="fas fa-user-shield"></i>
+                        Admin Username / अधिकारी यूज़रनेम
+                    </label>
+                    <input type="text" 
+                           name="username" 
+                           id="id_username"
+                           class="form-control" 
+                           placeholder="Enter admin username"
+                           required 
+                           autofocus>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="id_password">
+                        <i class="fas fa-key"></i>
+                        Admin Password / पासवर्ड
+                    </label>
+                    <div class="input-wrapper">
+                        <input type="password" 
+                               name="password" 
+                               id="id_password"
+                               class="form-control" 
+                               placeholder="Enter secure password"
+                               required>
+                        <i class="fas fa-eye input-icon" id="togglePassword"></i>
+                    </div>
+                </div>
+
+                <input type="hidden" name="next" value="{{ next }}">
+
+                <button type="submit" class="btn-admin-login">
+                    <i class="fas fa-sign-in-alt me-2"></i>
+                    Login as Admin / अधिकारी लॉगिन
+                </button>
+            </form>
+
+            <div class="admin-info-box">
+                <i class="fas fa-info-circle"></i>
+                <p>
+                    <strong>केवल अधिकारियों के लिए / For Officials Only</strong><br>
+                    आम लोगों के लिए होम पेज पर जाएं • For public, go to home page
+                </p>
+            </div>
+
+            <div class="back-link">
+                <a href="{% url 'home' %}">
+                    <i class="fas fa-home"></i>
+                    Back to Public Home / होम पेज पर जाएं
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Toggle password visibility
+        const togglePassword = document.getElementById('togglePassword');
+        const passwordField = document.getElementById('id_password');
+
+        if (togglePassword && passwordField) {
+            togglePassword.addEventListener('click', function() {
+                const type = passwordField.getAttribute('type') === 'password' ? 'text' : 'password';
+                passwordField.setAttribute('type', type);
+                this.classList.toggle('fa-eye');
+                this.classList.toggle('fa-eye-slash');
+            });
+        }
+    </script>
+</body>
+</html>

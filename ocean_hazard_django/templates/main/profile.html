@@ -1,0 +1,505 @@
+﻿{% extends "base.html" %}
+{% load static %}
+
+{% block title %}User Profile | SagarSetu{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+    :root {
+        --primary-color: #0A4A7A; /* Deep Ocean Blue */
+        --secondary-color: #4A90E2; /* Bright Blue */
+        --accent-color: #F5A623; /* Gold */
+        --background-color: #F4F7FC;
+        --card-bg-color: #FFFFFF;
+        --text-primary: #2c3e50;
+        --text-secondary: #7f8c8d;
+        --border-color: #e8eef3;
+        --success-color: #28a745;
+        --danger-color: #dc3545;
+    }
+
+    body {
+        background-color: var(--background-color);
+        font-family: 'Segoe UI', 'Roboto', sans-serif;
+        color: var(--text-primary);
+    }
+
+    /* ==================
+       Profile Header
+    ================== */
+    .profile-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 40px 20px;
+        text-align: center;
+        position: relative;
+        border-bottom: 5px solid var(--accent-color);
+    }
+
+    .profile-avatar {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background-color: white;
+        color: var(--primary-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3.5rem;
+        font-weight: 700;
+        margin: 0 auto 15px;
+        border: 4px solid var(--accent-color);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+
+    .profile-name {
+        font-size: 2.2rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .profile-email {
+        font-size: 1.1rem;
+        opacity: 0.8;
+        margin-top: 5px;
+    }
+
+    /* ==================
+       Main Content Layout
+    ================== */
+    .profile-main-content {
+        padding: 30px 15px;
+    }
+
+    .profile-grid {
+        display: grid;
+        grid-template-columns: 1fr 320px;
+        gap: 30px;
+    }
+
+    /* ==================
+       General Card Style
+    ================== */
+    .profile-card {
+        background-color: var(--card-bg-color);
+        border-radius: 12px;
+        box-shadow: 0 4px 25px rgba(0, 0, 0, 0.05);
+        border: 1px solid var(--border-color);
+        overflow: hidden;
+        margin-bottom: 30px;
+    }
+
+    .profile-card-header {
+        padding: 18px 25px;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .profile-card-title {
+        font-size: 1.2rem;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .profile-card-header i {
+        color: var(--secondary-color);
+        font-size: 1.3rem;
+    }
+
+    .profile-card-body {
+        padding: 25px;
+    }
+
+    /* ==================
+       Right Column: Stats & Badges
+    ================== */
+    .stats-card .stat-item {
+        display: flex;
+        align-items: center;
+        padding: 15px 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .stats-card .stat-item:last-child {
+        border-bottom: none;
+    }
+
+    .stat-item-icon {
+        font-size: 1.8rem;
+        width: 50px;
+        text-align: center;
+        margin-right: 20px;
+    }
+    .stat-item-icon.points { color: #f39c12; }
+    .stat-item-icon.subsidy { color: #27ae60; }
+    .stat-item-icon.reports { color: #2980b9; }
+    .stat-item-icon.trust { color: #8e44ad; }
+
+    .stat-item-info .stat-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+    .stat-item-info .stat-label {
+        font-size: 0.9rem;
+        color: var(--text-secondary);
+    }
+
+    .badges-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+        text-align: center;
+    }
+
+    .badge-item .badge-icon {
+        font-size: 2.5rem;
+        margin-bottom: 8px;
+        color: var(--accent-color);
+        transition: transform 0.3s;
+    }
+    .badge-item:hover .badge-icon {
+        transform: scale(1.1);
+    }
+
+    .badge-item .badge-name {
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+    .badge-item .badge-date {
+        font-size: 0.7rem;
+        color: var(--text-secondary);
+    }
+
+    /* ==================
+       Left Column: Edit Form & Transactions
+    ================== */
+    .edit-profile-form .form-group {
+        margin-bottom: 20px;
+    }
+    .edit-profile-form .form-label {
+        font-weight: 600;
+        margin-bottom: 8px;
+        font-size: 0.9rem;
+    }
+    .edit-profile-form .form-control {
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+        padding: 10px 15px;
+        transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .edit-profile-form .form-control:focus {
+        border-color: var(--secondary-color);
+        box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.15);
+        outline: none;
+    }
+
+    .btn-save-changes {
+        background-color: var(--primary-color);
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 8px;
+        font-weight: 600;
+        transition: background-color 0.3s;
+    }
+    .btn-save-changes:hover {
+        background-color: var(--secondary-color);
+    }
+
+    /* ==================
+       Redeem Card
+    ================== */
+    .redeem-card-body {
+        background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+        color: white;
+        text-align: center;
+    }
+    .redeem-title {
+        font-size: 1.3rem;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+    .redeem-subtitle {
+        font-size: 1rem;
+        opacity: 0.9;
+        margin-bottom: 20px;
+    }
+    .btn-redeem {
+        background-color: var(--accent-color);
+        color: var(--primary-color);
+        font-weight: 700;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 8px;
+        transition: all 0.3s;
+    }
+    .btn-redeem:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .btn-redeem:disabled {
+        background-color: #95a5a6;
+        cursor: not-allowed;
+    }
+    .redeem-note {
+        font-size: 0.85rem;
+        margin-top: 15px;
+        opacity: 0.8;
+    }
+
+    .transaction-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .transaction-table th, .transaction-table td {
+        padding: 15px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .transaction-table th {
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        color: var(--text-secondary);
+    }
+
+    .transaction-type-badge {
+        padding: 5px 12px;
+        border-radius: 15px;
+        font-weight: 600;
+        font-size: 0.8rem;
+    }
+    .transaction-type-badge.earned { background-color: #e9f7ef; color: #229954; }
+    .transaction-type-badge.redeemed { background-color: #fdedec; color: #cb4335; }
+    .transaction-type-badge.subsidy { background-color: #eaf2f8; color: #2e86c1; }
+
+    .points-value {
+        font-weight: 700;
+    }
+    .points-value.positive { color: var(--success-color); }
+    .points-value.negative { color: var(--danger-color); }
+
+    /* ==================
+       Responsive Design
+    ================== */
+    @media (max-width: 992px) {
+        .profile-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 576px) {
+        .profile-header {
+            padding: 30px 15px;
+        }
+        .profile-avatar {
+            width: 100px;
+            height: 100px;
+            font-size: 2.5rem;
+        }
+        .profile-name {
+            font-size: 1.8rem;
+        }
+        .profile-main-content {
+            padding: 20px 10px;
+        }
+        .profile-card-body {
+            padding: 20px;
+        }
+        .transaction-table {
+            display: block;
+            overflow-x: auto;
+        }
+    }
+
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="profile-header">
+    <div class="profile-avatar">{{ user.username.0|upper }}</div>
+    <h1 class="profile-name">{{ user.get_full_name|default:user.username }}</h1>
+    <p class="profile-email">{{ user.email }}</p>
+</div>
+
+<div class="container profile-main-content">
+    <div class="profile-grid">
+        <!-- Left Column -->
+        <div class="profile-left-column">
+            <!-- Edit Profile -->
+            <div class="profile-card">
+                <div class="profile-card-header">
+                    <i class="fas fa-user-edit"></i>
+                    <h2 class="profile-card-title">Edit Your Information</h2>
+                </div>
+                <div class="profile-card-body">
+                    <form method="post" class="edit-profile-form">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="first_name" class="form-label">First Name</label>
+                                    <input type="text" id="first_name" class="form-control" name="first_name" value="{{ user.first_name }}" placeholder="Enter first name">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="last_name" class="form-label">Last Name</label>
+                                    <input type="text" id="last_name" class="form-control" name="last_name" value="{{ user.last_name }}" placeholder="Enter last name">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="email" class="form-label">Email Address</label>
+                            <input type="email" id="email" class="form-control" name="email" value="{{ user.email }}" required placeholder="your.email@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="phone_number" class="form-label">Phone Number</label>
+                            <input type="tel" id="phone_number" class="form-control" name="phone_number" value="{{ user.phone_number|default:'' }}" placeholder="+91 XXXXX XXXXX">
+                        </div>
+                        <button type="submit" class="btn-save-changes">
+                            <i class="fas fa-save me-2"></i>Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Transaction History -->
+            <div class="profile-card">
+                <div class="profile-card-header">
+                    <i class="fas fa-history"></i>
+                    <h2 class="profile-card-title">Transaction History</h2>
+                </div>
+                <div class="profile-card-body p-0">
+                    {% if transactions %}
+                        <div class="table-responsive">
+                            <table class="table transaction-table mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Type</th>
+                                        <th>Description</th>
+                                        <th>Points</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for tx in transactions %}
+                                    <tr>
+                                        <td>{{ tx.timestamp|date:"d M, Y" }}</td>
+                                        <td>
+                                            <span class="transaction-type-badge {{ tx.transaction_type }}">
+                                                {{ tx.get_transaction_type_display }}
+                                            </span>
+                                        </td>
+                                        <td>{{ tx.description }}</td>
+                                        <td class="points-value {% if tx.points > 0 %}positive{% else %}negative{% endif %}">
+                                            {% if tx.points > 0 %}+{% endif %}{{ tx.points }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p class="text-center p-4 text-muted">No transactions yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="profile-right-column">
+            <!-- Stats -->
+            <div class="profile-card stats-card">
+                <div class="profile-card-header">
+                    <i class="fas fa-chart-pie"></i>
+                    <h2 class="profile-card-title">Your Stats</h2>
+                </div>
+                <div class="profile-card-body">
+                    <div class="stat-item">
+                        <i class="stat-item-icon points fas fa-coins"></i>
+                        <div class="stat-item-info">
+                            <div class="stat-value">{{ rewards_profile.available_points }}</div>
+                            <div class="stat-label">Available Points</div>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <i class="stat-item-icon subsidy fas fa-rupee-sign"></i>
+                        <div class="stat-item-info">
+                            <div class="stat-value">₹{{ rewards_profile.total_subsidy_earned|floatformat:0 }}</div>
+                            <div class="stat-label">Total Subsidy Earned</div>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <i class="stat-item-icon reports fas fa-check-circle"></i>
+                        <div class="stat-item-info">
+                            <div class="stat-value">{{ stats.verified_reports }}</div>
+                            <div class="stat-label">Verified Reports</div>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <i class="stat-item-icon trust fas fa-shield-alt"></i>
+                        <div class="stat-item-info">
+                            <div class="stat-value">{{ rewards_profile.get_trust_level_display }}</div>
+                            <div class="stat-label">Trust Level</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Redeem Points -->
+            <div class="profile-card">
+                <div class="profile-card-header">
+                    <i class="fas fa-gift"></i>
+                    <h2 class="profile-card-title">Redeem Points</h2>
+                </div>
+                <div class="profile-card-body redeem-card-body">
+                    <h3 class="redeem-title">Convert Points to Subsidy</h3>
+                    <p class="redeem-subtitle">1000 points = ₹100 subsidy</p>
+                    <form action="{% url 'redeem_points' %}" method="POST">
+                        {% csrf_token %}
+                        {% if rewards_profile.available_points >= 1000 %}
+                            <button type="submit" class="btn btn-redeem">
+                                <i class="fas fa-star me-2"></i>Redeem 1000 Points
+                            </button>
+                        {% else %}
+                            <button type="button" class="btn btn-redeem" disabled>
+                                <i class="fas fa-lock me-2"></i>Insufficient Points
+                            </button>
+                            <p class="redeem-note">You need at least 1000 points to redeem.</p>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+
+            <!-- Badges -->
+            <div class="profile-card">
+                <div class="profile-card-header">
+                    <i class="fas fa-medal"></i>
+                    <h2 class="profile-card-title">Badges Gallery</h2>
+                </div>
+                <div class="profile-card-body">
+                    {% if earned_badges %}
+                        <div class="badges-grid">
+                            {% for badge in earned_badges %}
+                            <div class="badge-item" title="Earned on {{ badge.earned_at|date:'d M, Y' }}">
+                                <div class="badge-icon">
+                                    <i class="{{ badge.badge.icon }}"></i>
+                                </div>
+                                <div class="badge-name">{{ badge.badge.name }}</div>
+                                <div class="badge-date">{{ badge.earned_at|date:"M Y" }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-center text-muted">No badges earned yet. Keep reporting!</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
