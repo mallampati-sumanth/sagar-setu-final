@@ -27,7 +27,7 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-w9&%vnbzub1cf%zto5*ko
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.devtunnels.ms', 'b8kcd39n-40361.inc1.devtunnels.ms', '.ngrok-free.app', '408174cfe249.ngrok-free.app']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.137.1', '0.0.0.0', '.devtunnels.ms', 'b8kcd39n-40361.inc1.devtunnels.ms', '.ngrok-free.app', '408174cfe249.ngrok-free.app']
 
 # CSRF Trusted Origins for dev tunnels
 CSRF_TRUSTED_ORIGINS = [

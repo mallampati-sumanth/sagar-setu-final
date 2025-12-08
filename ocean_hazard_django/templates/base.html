@@ -275,7 +275,9 @@
     <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm">
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">
-                <i class="fas fa-anchor me-2"></i>Sagar Setu
+                <img src="{% static 'images/logo.png' %}" alt="Sagar Setu Logo" height="40" class="me-2">
+                <img src="{% static 'images/incois.png' %}" alt="INCOIS Logo" height="40" class="me-2">
+                Sagar Setu
                 <small class="d-none d-md-inline text-muted">भारत का समुद्री सुरक्षा मंच</small>
             </a>
             
@@ -297,6 +299,9 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'reports' %}"><i class="fas fa-exclamation-triangle me-1"></i>Reports</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'nearby_validations' %}"><i class="fas fa-users me-1"></i>Community Validation</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link" href="{% url 'analytics' %}"><i class="fas fa-chart-line me-1"></i>Analytics</a>

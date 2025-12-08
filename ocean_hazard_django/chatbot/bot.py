@@ -492,7 +492,7 @@ class OceanHazardBot:
         await self.log_interaction(telegram_user, 'contact', contact.phone_number or 'N/A', msg, update.message.message_id)
     
     async def handle_text(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle text messages"""
+        """Handle text messages with AI chatbot"""
         user = update.effective_user
         telegram_user = await self.get_telegram_user(user.id)
         
@@ -501,16 +501,41 @@ class OceanHazardBot:
             telegram_user, _ = await self.get_or_create_telegram_user(user)
         
         text = update.message.text
-        msg = (
-            "💬 Message received!\n\n"
-            "� To report an ocean hazard urgently:\n"
-            "📸 Send a photo with GPS location\n"
-            "📍 Share your current location\n\n"
-            "Type /help to see all available commands."
-        )
         
-        await update.message.reply_text(msg)
-        await self.log_interaction(telegram_user, 'text', text, msg, update.message.message_id)
+        # Get user's preferred language
+        user_language = self.get_user_language(telegram_user)
+        
+        try:
+            # Import AI chatbot
+            from utils.ai_chatbot import get_chatbot_response
+            from asgiref.sync import sync_to_async
+            
+            # Show typing indicator
+            await update.message.chat.send_action(action="typing")
+            
+            # Get AI response asynchronously
+            @sync_to_async
+            def get_ai_response():
+                return get_chatbot_response(text, language=user_language)
+            
+            ai_response = await get_ai_response()
+            
+            # Send AI response
+            await update.message.reply_text(f"🤖 AI:\n\n{ai_response}")
+            await self.log_interaction(telegram_user, 'text', text, ai_response, update.message.message_id)
+            
+        except Exception as e:
+            logger.error(f"Error getting AI response: {e}")
+            # Fallback message
+            fallback_msg = (
+                "💬 Message received!\n\n"
+                "🚨 To report an ocean hazard urgently:\n"
+                "📸 Send a photo with GPS location\n"
+                "📍 Share your current location\n\n"
+                "Type /help to see all available commands."
+            )
+            await update.message.reply_text(fallback_msg)
+            await self.log_interaction(telegram_user, 'text', text, fallback_msg, update.message.message_id)
     
     async def handle_callback_query(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle inline keyboard callbacks"""

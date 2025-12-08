@@ -543,7 +543,7 @@ def parse_sms_message(message):
 def parse_voice_transcription(transcription):
     """Parse voice transcription for hazard information"""
     # Similar logic to SMS parsing but more flexible for natural speech
-    transcription = transcription.upper()
+    transcription_upper = transcription.upper()
     
     hazard_keywords = {
         'CYCLONE': ['CYCLONE', 'HURRICANE', 'STORM'],
@@ -560,25 +560,105 @@ def parse_voice_transcription(transcription):
     
     hazard_type = 'other'
     severity = 'medium'
+    location = ''
     
     # Find hazard type
     for htype, keywords in hazard_keywords.items():
-        if any(keyword in transcription for keyword in keywords):
+        if any(keyword in transcription_upper for keyword in keywords):
             hazard_type = htype.lower()
             break
     
     # Find severity
     for sev, keywords in severity_keywords.items():
-        if any(keyword in transcription for keyword in keywords):
+        if any(keyword in transcription_upper for keyword in keywords):
             severity = sev
             break
+    
+    # Extract location from transcription using multiple patterns
+    location = extract_location_from_text(transcription)
     
     return {
         'hazard_type': hazard_type,
         'severity': severity,
-        'location': '',  # Could use NLP to extract location
+        'location': location,
         'description': transcription
     }
+
+
+def extract_location_from_text(text):
+    """
+    Extract location information from natural speech text.
+    Handles multiple patterns:
+    - "at [location]"
+    - "in [location]"
+    - "near [location]"
+    - "[location] beach/port/village/etc"
+    - Direct place names (Indian coastal cities/towns)
+    """
+    import re
+    
+    # Convert to original case for better matching
+    location = ''
+    
+    # Pattern 1: Location indicators (at, in, near, from)
+    location_patterns = [
+        r'(?:at|in|near|from|around)\s+([A-Za-z\s]+?)(?:\s+(?:beach|port|village|town|city|coast|area|region|district|taluk|mandal)|[,.]|$)',
+        r'(?:location|place|spot)\s+(?:is|:)?\s*([A-Za-z\s]+?)(?:[,.]|$)',
+        r'I am (?:at|in|near)\s+([A-Za-z\s]+?)(?:[,.]|$)',
+    ]
+    
+    for pattern in location_patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            location = match.group(1).strip()
+            break
+    
+    # Pattern 2: Known Indian coastal cities/towns
+    # List of major coastal locations in India
+    coastal_locations = [
+        'Mumbai', 'Chennai', 'Kolkata', 'Visakhapatnam', 'Vizag', 'Kochi', 'Cochin',
+        'Mangalore', 'Goa', 'Panaji', 'Panjim', 'Thiruvananthapuram', 'Trivandrum',
+        'Kozhikode', 'Calicut', 'Surat', 'Daman', 'Diu', 'Pondicherry', 'Puducherry',
+        'Kakinada', 'Machilipatnam', 'Nellore', 'Rajahmundry', 'Puri', 'Paradip',
+        'Digha', 'Karwar', 'Udupi', 'Kannur', 'Alappuzha', 'Alleppey', 'Kollam',
+        'Varkala', 'Kovalam', 'Rameswaram', 'Tuticorin', 'Nagapattinam', 'Cuddalore',
+        'Mahabalipuram', 'Ennore', 'Veraval', 'Porbandar', 'Dwarka', 'Okha',
+        'Mandvi', 'Ratnagiri', 'Vengurla', 'Malvan', 'Alibag', 'Dahanu', 'Bhavnagar',
+        'Dwarka', 'Jamnagar', 'Morbi', 'Mundra', 'Kandla', 'Rann of Kutch',
+        'Andaman', 'Nicobar', 'Port Blair', 'Havelock', 'Neil Island',
+        'Lakshadweep', 'Kavaratti', 'Agatti', 'Minicoy'
+    ]
+    
+    # Check if any coastal location is mentioned in the text
+    if not location:
+        text_upper = text.upper()
+        for loc in coastal_locations:
+            if loc.upper() in text_upper:
+                location = loc
+                break
+    
+    # Pattern 3: Extract any capitalized words that might be place names
+    # Only if no location found yet
+    if not location:
+        # Look for sequences of capitalized words (likely place names)
+        capitalized_pattern = r'\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)\b'
+        matches = re.findall(capitalized_pattern, text)
+        # Filter out common words and keep potential location names
+        common_words = {'I', 'AM', 'THE', 'A', 'AN', 'IS', 'AT', 'IN', 'NEAR', 'FROM', 'THERE', 'HERE'}
+        for match in matches:
+            if match.upper() not in common_words and len(match) > 2:
+                location = match
+                break
+    
+    # Clean up location string
+    if location:
+        # Remove extra whitespace
+        location = ' '.join(location.split())
+        # Limit length
+        if len(location) > 100:
+            location = location[:100]
+    
+    return location
 
 def send_welcome_sms(phone_number):
     """Send welcome message to new users"""

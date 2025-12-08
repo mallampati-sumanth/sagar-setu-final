@@ -1,4 +1,5 @@
 {% load static %}
+{% load socialaccount %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -331,6 +332,7 @@
         <div class="register-header">
             <div class="register-header-content">
                 <img src="{% static 'images/logo.png' %}" alt="Sagar Setu Logo" class="logo-img" onerror="this.style.display='none'">
+                <img src="{% static 'images/incois.png' %}" alt="INCOIS Logo" class="logo-img" onerror="this.style.display='none'" style="margin-left: 20px;">
                 <h1 class="register-title">{{ translations.join_sagar_setu }}</h1>
                 <p class="register-subtitle">{{ translations.sagar_setu_logo_text }} - {{ translations.ocean_safety_platform }}</p>
             </div>
@@ -416,7 +418,7 @@
                     {% endfor %}
                 {% endif %}
 
-                <form method="post" id="registerForm">
+                <form method="post" id="registerForm" enctype="multipart/form-data">
                     {% csrf_token %}
                     
                     <div class="row">
@@ -469,13 +471,10 @@
                                     {{ translations.what_do_you_do }}
                                 </label>
                                 <select class="form-select" name="user_type" required>
-                                    <option value="">{{ translations.select }}</option>
+                                    <option value="" disabled selected>Select your role</option>
                                     <option value="citizen">{{ translations.normal_person }}</option>
-                                    <option value="fisherman">{{ translations.fisherman }}</option>
-                                    <option value="coastal_resident">{{ translations.coastal_resident }}</option>
                                     <option value="researcher">{{ translations.researcher }}</option>
                                     <option value="official">{{ translations.government_official }}</option>
-                                    <option value="other">{{ translations.other }}</option>
                                 </select>
                             </div>
                         </div>
@@ -511,6 +510,30 @@
                                     {{ translations.city }} <span class="required">*</span>
                                 </label>
                                 <input type="text" class="form-control" name="city" placeholder="{{ translations.like_mumbai_chennai }}" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="form-label">
+                                    <i class="fas fa-id-card"></i>
+                                    Aadhar Number / आधार नंबर
+                                </label>
+                                <input type="text" class="form-control" name="aadhar_number" id="aadhar_number" placeholder="123456789012" maxlength="12">
+                                <small class="text-muted">For future verification (Optional) / भविष्य में सत्यापन के लिए (वैकल्पिक)</small>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="form-label">
+                                    <i class="fas fa-file-image"></i>
+                                    Aadhar Card Photo / आधार कार्ड की फोटो
+                                </label>
+                                <input type="file" class="form-control" name="aadhar_photo" id="aadhar_photo" accept="image/*">
+                                <small class="text-muted">Upload photo of your Aadhar card (Optional) / अपने आधार कार्ड की फोटो अपलोड करें (वैकल्पिक)</small>
                             </div>
                         </div>
                     </div>
@@ -658,6 +681,19 @@
                 matchMsg.textContent = '';
             }
         });
+
+        // Debug form submission
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            const aadharNumber = document.getElementById('aadhar_number').value;
+            const aadharPhoto = document.getElementById('aadhar_photo').files[0];
+            
+            console.log('=== FORM SUBMIT DEBUG ===');
+            console.log('Aadhar Number:', aadharNumber);
+            console.log('Aadhar Photo:', aadharPhoto ? aadharPhoto.name : 'No file');
+            console.log('Form enctype:', this.enctype);
+            
+            // Don't prevent default - let it submit
+        });
     </script>
     
     <!-- AI Chatbot Widget -->
@@ -665,3 +701,4 @@
     
 </body>
 </html>
+

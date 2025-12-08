@@ -293,3 +293,114 @@ class iVoiceConfiguration(models.Model):
     
     def __str__(self):
         return f"Voice Config - {self.get_provider_display()}"
+
+
+class WhatsAppAlert(models.Model):
+    """WhatsApp alerts sent to users for ocean hazards"""
+    
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('sent', 'Sent'),
+        ('delivered', 'Delivered'),
+        ('read', 'Read'),
+        ('failed', 'Failed'),
+    ]
+    
+    SEVERITY_CHOICES = [
+        ('low', 'Low'),
+        ('medium', 'Medium'),
+        ('high', 'High'),
+        ('critical', 'Critical'),
+    ]
+    
+    # User Information
+    user = models.ForeignKey(
+        'users.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='whatsapp_alerts'
+    )
+    phone_number = models.CharField(
+        max_length=20,
+        help_text='Phone number in WhatsApp format (e.g., whatsapp:+919876543210)'
+    )
+    
+    # Alert Details
+    hazard_type = models.CharField(
+        max_length=50,
+        help_text='Type of ocean hazard'
+    )
+    severity = models.CharField(
+        max_length=10,
+        choices=SEVERITY_CHOICES,
+        default='medium'
+    )
+    location = models.CharField(
+        max_length=255,
+        help_text='Location where hazard was detected'
+    )
+    description = models.TextField(
+        blank=True,
+        help_text='Detailed description of the hazard'
+    )
+    
+    # Message Content
+    message = models.TextField(
+        help_text='The actual WhatsApp message sent'
+    )
+    
+    # Twilio Integration
+    twilio_sid = models.CharField(
+        max_length=100,
+        blank=True,
+        unique=True,
+        help_text='Twilio Message SID for tracking'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending'
+    )
+    
+    # Timestamps
+    sent_at = models.DateTimeField(default=timezone.now)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    
+    # Tracking
+    error_message = models.TextField(blank=True, help_text='Error details if alert failed')
+    retry_count = models.PositiveIntegerField(default=0, help_text='Number of retry attempts')
+    
+    class Meta:
+        db_table = 'messaging_whatsapp_alert'
+        verbose_name = 'WhatsApp Alert'
+        verbose_name_plural = 'WhatsApp Alerts'
+        ordering = ['-sent_at']
+        indexes = [
+            models.Index(fields=['user', '-sent_at']),
+            models.Index(fields=['status', '-sent_at']),
+            models.Index(fields=['phone_number', '-sent_at']),
+        ]
+    
+    def __str__(self):
+        return f"WhatsApp Alert to {self.phone_number} - {self.hazard_type} ({self.status})"
+    
+    def mark_delivered(self):
+        """Mark alert as delivered"""
+        self.status = 'delivered'
+        self.delivered_at = timezone.now()
+        self.save()
+    
+    def mark_read(self):
+        """Mark alert as read"""
+        self.status = 'read'
+        self.read_at = timezone.now()
+        self.save()
+    
+    def mark_failed(self, error_msg=''):
+        """Mark alert as failed"""
+        self.status = 'failed'
+        if error_msg:
+            self.error_message = error_msg
+        self.save()

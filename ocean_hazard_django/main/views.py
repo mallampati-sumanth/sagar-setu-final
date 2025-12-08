@@ -14,11 +14,101 @@ from django.utils import timezone
 from datetime import timedelta
 from django.http import JsonResponse
 from utils.multilingual import get_translation
+from decimal import Decimal
 import json
 
 def offline_demo(request):
     """Demo page for offline features"""
     return render(request, 'main/offline_demo.html')
+
+
+def map_reports_check(request):
+    """
+    API endpoint to check for map updates
+    Returns current report IDs and full report data
+    Used for detecting deleted/new reports
+    """
+    from messaging.models import SMSReport
+    from reports.models_voice_call import VoiceCallReport
+    
+    # Get all verified reports with coordinates
+    critical_news = Report.objects.filter(
+        Q(verified=True) | Q(status='verified'),
+        latitude__isnull=False,
+        longitude__isnull=False
+    ).order_by('-date_reported')[:50]
+    
+    sms_reports = SMSReport.objects.filter(
+        status='approved',
+        latitude__isnull=False,
+        longitude__isnull=False
+    ).order_by('-received_at')[:20]
+    
+    voice_reports = VoiceCallReport.objects.filter(
+        status='approved',
+        latitude__isnull=False,
+        longitude__isnull=False
+    ).order_by('-received_at')[:20]
+    
+    # Combine all reports
+    map_reports = []
+    report_ids = []
+    
+    # Add regular reports
+    for report in critical_news:
+        if report.latitude and report.longitude:
+            report_ids.append(report.id)
+            map_reports.append({
+                'lat': float(report.latitude),
+                'lng': float(report.longitude),
+                'location': report.location or 'Unknown Location',
+                'hazard_type': report.report_type or 'other',
+                'severity': report.severity or 'medium',
+                'description': report.description[:100] + '...' if len(report.description) > 100 else report.description,
+                'date': report.date_reported.strftime('%Y-%m-%d %H:%M'),
+                'source': 'Web Report',
+                'report_id': report.id
+            })
+    
+    # Add SMS reports
+    for sms in sms_reports:
+        if sms.latitude and sms.longitude:
+            report_ids.append(sms.report_id)
+            map_reports.append({
+                'lat': float(sms.latitude),
+                'lng': float(sms.longitude),
+                'location': sms.location or 'SMS Location',
+                'hazard_type': sms.hazard_type or 'other',
+                'severity': sms.severity or 'medium',
+                'description': sms.description[:100] + '...' if len(sms.description) > 100 else sms.description,
+                'date': sms.received_at.strftime('%Y-%m-%d %H:%M'),
+                'source': 'SMS Report',
+                'report_id': sms.report_id
+            })
+    
+    # Add Voice reports
+    for voice in voice_reports:
+        if voice.latitude and voice.longitude:
+            report_ids.append(voice.report_id)
+            map_reports.append({
+                'lat': float(voice.latitude),
+                'lng': float(voice.longitude),
+                'location': voice.location or 'Voice Location',
+                'hazard_type': voice.hazard_type or 'other',
+                'severity': voice.severity or 'medium',
+                'description': voice.description[:100] + '...' if len(voice.description) > 100 else voice.description,
+                'date': voice.received_at.strftime('%Y-%m-%d %H:%M'),
+                'source': 'Voice Report',
+                'report_id': voice.report_id
+            })
+    
+    return JsonResponse({
+        'status': 'success',
+        'report_ids': report_ids,
+        'reports': map_reports,
+        'count': len(map_reports),
+        'timestamp': timezone.now().isoformat()
+    })
 
 
 @login_required
@@ -444,7 +534,7 @@ def redeem_points_view(request):
             return redirect('profile')
 
         points_to_redeem = 1000
-        subsidy_amount = 100.00
+        subsidy_amount = Decimal('100.00')
 
         if profile.available_points >= points_to_redeem:
             # 1. Deduct points
@@ -674,32 +764,8 @@ def reports_view(request):
 
 
 def analytics_view(request):
-    """Analytics and charts page"""
-    # Water quality trends for the last 7 days
-    end_date = timezone.now().date()
-    start_date = end_date - timedelta(days=7)
-    
-    water_quality_trends = WaterQualityTrend.objects.filter(
-        date__range=[start_date, end_date]
-    ).order_by('date', 'location')
-    
-    # Reports by type
-    reports_by_type = Report.objects.values('report_type').annotate(
-        count=Count('id')
-    ).order_by('-count')
-    
-    # Recent metrics
-    recent_metrics = DashboardMetric.objects.filter(
-        date=end_date
-    ).order_by('metric_type')
-    
-    context = {
-        'water_quality_trends': water_quality_trends,
-        'reports_by_type': reports_by_type,
-        'recent_metrics': recent_metrics,
-    }
-    
-    return render(request, 'main/analytics.html', context)
+    """Analytics and charts page - Redirect to external social media analytics"""
+    return redirect('https://jolanda-oversufficient-diffusibly.ngrok-free.dev/social-media/')
 
 
 def login_view(request):
@@ -773,6 +839,14 @@ def register_view(request):
         user_type = request.POST.get('user_type', 'citizen')
         state = request.POST.get('state', '')
         city = request.POST.get('city', '')
+        aadhar_number = request.POST.get('aadhar_number', '')
+        aadhar_photo = request.FILES.get('aadhar_photo')
+        
+        # Debug output
+        print(f"📝 Registration Data:")
+        print(f"  Username: {username}")
+        print(f"  Aadhar Number: {aadhar_number}")
+        print(f"  Aadhar Photo: {aadhar_photo}")
         
         # Validation
         if password1 != password2:
@@ -789,10 +863,17 @@ def register_view(request):
                 user_type=user_type,
                 location=f"{city}, {state}" if city and state else city or state
             )
-            # Store phone number if field exists
+            # Store additional fields
             if hasattr(user, 'phone_number'):
                 user.phone_number = phone_number
-                user.save()
+            if hasattr(user, 'aadhar_number') and aadhar_number:
+                user.aadhar_number = aadhar_number
+                print(f"✅ Set aadhar_number: {aadhar_number}")
+            if hasattr(user, 'aadhar_photo') and aadhar_photo:
+                user.aadhar_photo = aadhar_photo
+                print(f"✅ Set aadhar_photo: {aadhar_photo.name}")
+            user.save()
+            print(f"💾 User saved! Aadhar Number: {user.aadhar_number}, Aadhar Photo: {user.aadhar_photo}")
             
             messages.success(request, 'अकाउंट बन गया! अब लॉगिन करें / Account created! Please log in.')
             return redirect('login')
@@ -806,7 +887,8 @@ def register_view(request):
         'like_ram123', 'easy_to_remember', 'mobile_number', 'for_alerts', 'what_do_you_do',
         'select', 'state', 'city', 'like_mumbai_chennai', 'password', 'min_6_characters',
         'confirm_password', 'reenter_password', 'agree_terms', 'already_have_account',
-        'login_here', 'back_to_home', 'fisherman', 'coastal_resident', 'researcher', 'other', 'register'
+        'login_here', 'back_to_home', 'fisherman', 'coastal_resident', 'researcher', 'other', 'register',
+        'normal_person', 'government_official'
     ]
     translations = {key: get_translation(key, lang) for key in translation_keys}
     
@@ -883,7 +965,7 @@ def redeem_points_view(request):
             return redirect('profile')
 
         points_to_redeem = 1000
-        subsidy_amount = 100.00
+        subsidy_amount = Decimal('100.00')
 
         if profile.available_points >= points_to_redeem:
             # 1. Deduct points
@@ -1113,32 +1195,8 @@ def reports_view(request):
 
 
 def analytics_view(request):
-    """Analytics and charts page"""
-    # Water quality trends for the last 7 days
-    end_date = timezone.now().date()
-    start_date = end_date - timedelta(days=7)
-    
-    water_quality_trends = WaterQualityTrend.objects.filter(
-        date__range=[start_date, end_date]
-    ).order_by('date', 'location')
-    
-    # Reports by type
-    reports_by_type = Report.objects.values('report_type').annotate(
-        count=Count('id')
-    ).order_by('-count')
-    
-    # Recent metrics
-    recent_metrics = DashboardMetric.objects.filter(
-        date=end_date
-    ).order_by('metric_type')
-    
-    context = {
-        'water_quality_trends': water_quality_trends,
-        'reports_by_type': reports_by_type,
-        'recent_metrics': recent_metrics,
-    }
-    
-    return render(request, 'main/analytics.html', context)
+    """Analytics and charts page - Redirect to external social media analytics"""
+    return redirect('https://jolanda-oversufficient-diffusibly.ngrok-free.dev/social-media/')
 
 
 def login_view(request):
@@ -1212,6 +1270,8 @@ def register_view(request):
         user_type = request.POST.get('user_type', 'citizen')
         state = request.POST.get('state', '')
         city = request.POST.get('city', '')
+        aadhar_number = request.POST.get('aadhar_number', '')
+        aadhar_photo = request.FILES.get('aadhar_photo')
         
         # Validation
         if password1 != password2:
@@ -1226,14 +1286,16 @@ def register_view(request):
                 first_name=first_name,
                 last_name=last_name,
                 user_type=user_type,
-                location=f"{city}, {state}" if city and state else city or state
+                location=f"{city}, {state}" if city and state else city or state,
+                phone_number=phone_number,
+                aadhar_number=aadhar_number
             )
-            # Store phone number if field exists
-            if hasattr(user, 'phone_number'):
-                user.phone_number = phone_number
+            # Store Aadhar photo if provided
+            if aadhar_photo:
+                user.aadhar_photo = aadhar_photo
                 user.save()
             
-            messages.success(request, 'अकाउंट बन गया! अब लॉगिन करें / Account created! Please log in.')
+            messages.success(request, 'अकाउंट बन गया! आपके आधार विवरण सफलतापूर्वक सहेजे गए। अब लॉगिन करें / Account created! Your Aadhar details saved successfully. Please log in.')
             return redirect('login')
     
     # Add translations
@@ -1245,7 +1307,8 @@ def register_view(request):
         'like_ram123', 'easy_to_remember', 'mobile_number', 'for_alerts', 'what_do_you_do',
         'select', 'state', 'city', 'like_mumbai_chennai', 'password', 'min_6_characters',
         'confirm_password', 'reenter_password', 'agree_terms', 'already_have_account',
-        'login_here', 'back_to_home', 'fisherman', 'coastal_resident', 'researcher', 'other', 'register'
+        'login_here', 'back_to_home', 'fisherman', 'coastal_resident', 'researcher', 'other', 'register',
+        'normal_person', 'government_official'
     ]
     translations = {key: get_translation(key, lang) for key in translation_keys}
     

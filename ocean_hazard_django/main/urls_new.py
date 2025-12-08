@@ -12,5 +12,6 @@ urlpatterns = [
     path('register/', views.register_view, name='register'),
     path('profile/', views.profile_view, name='profile'),
     path('api/data/', views.api_data, name='api_data'),
+    path('api/map-reports-check/', views.map_reports_check, name='map_reports_check'),
     path('set-language/', views.set_language, name='set_language'),
 ]

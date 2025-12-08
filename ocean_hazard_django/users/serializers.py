@@ -11,7 +11,8 @@ class UserSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name', 'full_name',
             'user_type', 'location', 'phone_number', 'status', 'verified',
-            'reports_submitted', 'join_date', 'last_active', 'bio', 'profile_picture'
+            'reports_submitted', 'join_date', 'last_active', 'bio', 'profile_picture',
+            'aadhar_number', 'aadhar_photo'
         ]
         read_only_fields = ['id', 'reports_submitted', 'join_date', 'last_active']
 
@@ -25,7 +26,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'username', 'email', 'first_name', 'last_name', 'password', 
-            'password_confirm', 'user_type', 'location', 'phone_number'
+            'password_confirm', 'user_type', 'location', 'phone_number',
+            'aadhar_number', 'aadhar_photo'
         ]
     
     def validate(self, attrs):

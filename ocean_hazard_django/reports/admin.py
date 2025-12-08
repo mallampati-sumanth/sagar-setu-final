@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils import timezone
-from .models import Report, ReportImage, ReportComment
+from .models import Report, ReportImage, ReportComment, HardwareDeviceReport
 from ocean_hazard_platform.admin import admin_site
 from rewards.utils import award_points_for_verified_report
 
@@ -53,6 +53,11 @@ class ReportAdmin(admin.ModelAdmin):
     readonly_fields = ('date_reported', 'date_verified', 'date_resolved', 'geotagged_summary', 'voice_recording_player')
     inlines = [ReportImageInline, ReportCommentInline]
     
+    def get_queryset(self, request):
+        """Exclude voice reports - they should appear in VoiceCallReport instead"""
+        qs = super().get_queryset(request)
+        return qs.exclude(title__icontains='voice report')
+    
     fieldsets = (
         ('Basic Information', {
             'fields': ('id', 'title', 'report_type', 'description')
@@ -82,7 +87,17 @@ class ReportAdmin(admin.ModelAdmin):
     
     def voice_recording_player(self, obj):
         """Display audio player for voice recordings"""
-        if obj.voice_recording:
+        if obj.voice_recording_url:
+            # Twilio recording URL
+            return format_html(
+                '<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; max-width: 400px;">'
+                '<audio controls style="width: 100%;"><source src="{}" type="audio/mpeg"></audio>'
+                '<p style="color: white; margin: 5px 0 0 0; font-size: 11px;">Twilio Recording</p>'
+                '</div>',
+                obj.voice_recording_url
+            )
+        elif obj.voice_recording:
+            # Uploaded recording
             return format_html(
                 '<audio controls><source src="{}" type="audio/webm"></audio>',
                 obj.voice_recording.url
@@ -297,9 +312,289 @@ class ReportCommentAdmin(admin.ModelAdmin):
     content_preview.short_description = 'Content Preview'
 
 
+@admin.register(HardwareDeviceReport)
+class HardwareDeviceReportAdmin(admin.ModelAdmin):
+    """
+    Admin interface for Hardware Device Reports
+    For reports from people WITHOUT mobile phones using IoT devices
+    """
+    
+    list_display = (
+        'device_id', 
+        'hazard_display', 
+        'device_status_badge',
+        'location_display',
+        'alert_time_display',
+        'status_badge',
+        'reliability_badge',
+        'quick_actions'
+    )
+    
+    list_filter = (
+        'status',
+        'hazard_type',
+        'device_type',
+        'alert_time',
+        'verified_by'
+    )
+    
+    search_fields = (
+        'device_id',
+        'location_name',
+        'admin_notes'
+    )
+    
+    ordering = ('-alert_time',)
+    
+    readonly_fields = (
+        'alert_time',
+        'received_time',
+        'verified_at',
+        'device_map_display',
+        'confirmation_status'
+    )
+    
+    fieldsets = (
+        ('🚨 Emergency Alert Information', {
+            'fields': ('device_id', 'device_type', 'hazard_type', 'hazard_code')
+        }),
+        ('📍 Location Details', {
+            'fields': ('latitude', 'longitude', 'location_name', 'device_map_display')
+        }),
+        ('⏰ Timestamps', {
+            'fields': ('alert_time', 'received_time', 'verified_at')
+        }),
+        ('✅ Verification & Status', {
+            'fields': ('status', 'verified_by', 'admin_notes')
+        }),
+        ('📊 Device Reliability', {
+            'fields': ('device_reliability_score', 'confirmation_status')
+        }),
+    )
+    
+    actions = ['approve_reports', 'reject_reports', 'mark_false_alarm']
+    
+    def hazard_display(self, obj):
+        """Display hazard with icon"""
+        icons = {
+            'cyclone': '🌀',
+            'tsunami': '🌊',
+            'storm': '🌪️',
+            'flood': '💧',
+            'pollution': '☣️',
+            'accident': '🚢',
+            'erosion': '🏖️',
+            'jellyfish': '🪼',
+            'debris': '🗑️',
+            'emergency': '🚨'
+        }
+        icon = icons.get(obj.hazard_type, '⚠️')
+        return format_html(
+            '<strong>{} {}</strong>',
+            icon,
+            obj.get_hazard_type_display()
+        )
+    hazard_display.short_description = 'Hazard Type'
+    
+    def device_status_badge(self, obj):
+        """Show device online/offline status"""
+        time_diff = timezone.now() - obj.alert_time
+        if time_diff.seconds < 300:  # 5 minutes
+            return format_html(
+                '<span style="display: inline-block; background: #28a745; color: white; padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; white-space: nowrap;">🟢 ONLINE</span>'
+            )
+        else:
+            return format_html(
+                '<span style="display: inline-block; background: #6c757d; color: white; padding: 5px 10px; border-radius: 4px; font-size: 11px; font-weight: bold; white-space: nowrap;">⚫ OFFLINE</span>'
+            )
+    device_status_badge.short_description = 'Device Status'
+    
+    def location_display(self, obj):
+        """Display location with GPS coordinates"""
+        if obj.location_name:
+            return format_html(
+                '<strong>{}</strong><br><small style="color: #666;">GPS: {}, {}</small>',
+                obj.location_name,
+                f'{obj.latitude:.4f}',
+                f'{obj.longitude:.4f}'
+            )
+        return format_html(
+            '<small style="color: #666;">GPS: {}, {}</small>',
+            f'{obj.latitude:.4f}',
+            f'{obj.longitude:.4f}'
+        )
+    location_display.short_description = 'Location'
+    
+    def alert_time_display(self, obj):
+        """Display alert time in readable format"""
+        time_diff = timezone.now() - obj.alert_time
+        if time_diff.seconds < 60:
+            time_ago = f"{time_diff.seconds}s ago"
+        elif time_diff.seconds < 3600:
+            time_ago = f"{time_diff.seconds // 60}m ago"
+        else:
+            time_ago = f"{time_diff.seconds // 3600}h ago"
+        
+        return format_html(
+            '<strong>{}</strong><br><small style="color: #666;">{}</small>',
+            obj.alert_time.strftime('%H:%M:%S'),
+            time_ago
+        )
+    alert_time_display.short_description = 'Alert Time'
+    
+    def status_badge(self, obj):
+        """Display status with color coding"""
+        colors = {
+            'pending': '#ffc107',
+            'verified': '#28a745',
+            'rejected': '#dc3545',
+            'false_alarm': '#6c757d'
+        }
+        color = colors.get(obj.status, '#6c757d')
+        return format_html(
+            '<span style="display: inline-block; background: {}; color: white; padding: 5px 12px; border-radius: 4px; font-weight: bold; font-size: 11px; white-space: nowrap;">{}</span>',
+            color,
+            obj.get_status_display().upper()
+        )
+    status_badge.short_description = 'Status'
+    
+    def reliability_badge(self, obj):
+        """Display device reliability score"""
+        score = obj.device_reliability_score
+        if score >= 80:
+            color = '#28a745'
+            label = 'HIGH'
+        elif score >= 50:
+            color = '#ffc107'
+            label = 'MEDIUM'
+        else:
+            color = '#dc3545'
+            label = 'LOW'
+        
+        return format_html(
+            '<span style="background: {}; color: white; padding: 3px 8px; border-radius: 3px; font-size: 11px;">{} ({}%)</span>',
+            color,
+            label,
+            score
+        )
+    reliability_badge.short_description = 'Reliability'
+    
+    def quick_actions(self, obj):
+        """Quick approve/reject buttons"""
+        if obj.status == 'pending':
+            return format_html(
+                '<a class="button" style="background: #28a745; color: white; padding: 5px 10px; border-radius: 3px; text-decoration: none; margin-right: 5px;" href="/admin/reports/hardwaredevicereport/{}/approve/">✓ Approve</a>'
+                '<a class="button" style="background: #dc3545; color: white; padding: 5px 10px; border-radius: 3px; text-decoration: none;" href="/admin/reports/hardwaredevicereport/{}/reject/">✗ Reject</a>',
+                obj.pk,
+                obj.pk
+            )
+        return format_html('<span style="color: #666;">—</span>')
+    quick_actions.short_description = 'Actions'
+    
+    def device_map_display(self, obj):
+        """Display device location on embedded map"""
+        return format_html(
+            '''
+            <div style="border: 2px solid #007bff; border-radius: 10px; padding: 20px; background: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin: 10px 0;">
+                <h3 style="margin: 0 0 15px 0; color: #007bff; font-size: 18px; border-bottom: 2px solid #e9ecef; padding-bottom: 10px;">📍 Device Location Map</h3>
+                <div style="background: #f8f9fa; padding: 10px; border-radius: 5px; margin-bottom: 10px;">
+                    <strong>GPS Coordinates:</strong> {}, {} | <strong>Device:</strong> {}
+                </div>
+                <div id="map-{}" style="height: 500px; width: 100%; border: 2px solid #dee2e6; border-radius: 8px;"></div>
+                <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+                <script>
+                    setTimeout(function() {{
+                        var map = L.map('map-{}').setView([{}, {}], 14);
+                        L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
+                            attribution: '© OpenStreetMap contributors'
+                        }}).addTo(map);
+                        var marker = L.marker([{}, {}]).addTo(map);
+                        marker.bindPopup('<div style="text-align: center;"><h4>{}</h4><p><strong>Device:</strong> {}</p><p><strong>GPS:</strong> {}, {}</p></div>').openPopup();
+                        setTimeout(function() {{ map.invalidateSize(); }}, 100);
+                    }}, 500);
+                </script>
+            </div>
+            ''',
+            f'{obj.latitude:.4f}',
+            f'{obj.longitude:.4f}',
+            obj.device_id,
+            obj.pk,
+            obj.pk,
+            obj.latitude,
+            obj.longitude,
+            obj.latitude,
+            obj.longitude,
+            obj.get_hazard_type_display(),
+            obj.device_id,
+            f'{obj.latitude:.4f}',
+            f'{obj.longitude:.4f}'
+        )
+    device_map_display.short_description = 'Map View'
+    
+    def confirmation_status(self, obj):
+        """Show LED and buzzer confirmation status"""
+        led_status = '✅ LED Confirmed' if obj.led_pattern_confirmed else '❌ No LED Confirmation'
+        buzzer_status = '✅ Buzzer Confirmed' if obj.buzzer_confirmed else '❌ No Buzzer Confirmation'
+        
+        return format_html(
+            '<div style="background: #e9ecef; padding: 10px; border-radius: 5px;">'
+            '<p style="margin: 5px 0;"><strong>LED Pattern:</strong> {}</p>'
+            '<p style="margin: 5px 0;"><strong>Buzzer:</strong> {}</p>'
+            '</div>',
+            led_status,
+            buzzer_status
+        )
+    confirmation_status.short_description = 'Device Confirmation'
+    
+    # Admin Actions
+    def approve_reports(self, request, queryset):
+        """Approve selected hardware reports"""
+        count = 0
+        for report in queryset.filter(status='pending'):
+            report.approve(request.user)
+            count += 1
+        
+        self.message_user(
+            request,
+            f'Successfully approved {count} hardware device report(s). Public reports created.'
+        )
+    approve_reports.short_description = '✅ Approve selected reports'
+    
+    def reject_reports(self, request, queryset):
+        """Reject selected hardware reports"""
+        count = 0
+        for report in queryset.filter(status='pending'):
+            report.reject(request.user, reason='Rejected by admin')
+            count += 1
+        
+        self.message_user(
+            request,
+            f'Rejected {count} hardware device report(s).'
+        )
+    reject_reports.short_description = '❌ Reject selected reports'
+    
+    def mark_false_alarm(self, request, queryset):
+        """Mark reports as false alarms"""
+        count = queryset.update(status='false_alarm')
+        self.message_user(
+            request,
+            f'Marked {count} report(s) as false alarm. Device reliability scores reduced.'
+        )
+    mark_false_alarm.short_description = '⚠️ Mark as false alarm'
+    
+    class Media:
+        css = {
+            'all': ('admin/css/hardware_device_admin.css',)
+        }
+
+
 # Register models with custom admin site
 # Using ML-powered admin for Report model
 admin_site.register(Report, EnhancedMLReportAdmin)
 admin_site.register(ReportImage, ReportImageAdmin)
 admin_site.register(ReportComment, ReportCommentAdmin)
+admin_site.register(HardwareDeviceReport, HardwareDeviceReportAdmin)
 
+# Import community validation admin (auto-registers via decorator)
+from . import admin_community_validation

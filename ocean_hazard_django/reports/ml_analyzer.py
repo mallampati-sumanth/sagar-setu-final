@@ -6,6 +6,7 @@ Provides comprehensive analysis of images, locations, descriptions, and automate
 import os
 import json
 import re
+import random
 import requests
 from datetime import datetime, timedelta
 from typing import Dict, List, Tuple, Optional
@@ -115,13 +116,17 @@ class MLHazardAnalyzer:
             historical_analysis = self._analyze_historical_context(report)
             analysis['analysis_results']['historical'] = historical_analysis
             
-            # 6. Calculate overall scores
+            # 6. Community Validation Analysis
+            community_analysis = self._analyze_community_validation(report)
+            analysis['analysis_results']['community'] = community_analysis
+            
+            # 7. Calculate overall scores
             analysis = self._calculate_overall_scores(analysis)
             
-            # 7. Generate recommendations
+            # 8. Generate recommendations
             analysis = self._generate_recommendations(analysis, report)
             
-            # 8. Determine automated actions
+            # 9. Determine automated actions
             analysis = self._determine_automated_actions(analysis, report)
             
         except Exception as e:
@@ -399,18 +404,217 @@ class MLHazardAnalyzer:
         
         return analysis
     
+    def _analyze_community_validation(self, report) -> Dict:
+        """Analyze community validation data for ML decision making"""
+        try:
+            from .models_community_validation import CommunityValidation
+        except ImportError:
+            return {'status': 'not_available', 'score': 0}
+        
+        analysis = {
+            'validation_exists': False,
+            'total_votes': 0,
+            'upvotes': 0,
+            'downvotes': 0,
+            'upvote_percentage': 0,
+            'confidence_score': 0,
+            'validation_active': False,
+            'validation_expired': False,
+            'community_trust_score': 0,
+            'vote_distribution': {},
+            'voter_credibility': 0,
+            'recommendation': 'NEEDS_REVIEW',  # APPROVE or NEEDS_REVIEW
+            'recommendation_confidence': 0
+        }
+        
+        try:
+            # Check if community validation exists for this report
+            validation = CommunityValidation.objects.filter(report=report).first()
+            
+            if not validation:
+                analysis['status'] = 'no_community_validation'
+                return analysis
+            
+            analysis['validation_exists'] = True
+            analysis['total_votes'] = validation.total_votes
+            analysis['upvotes'] = validation.upvotes_count
+            analysis['downvotes'] = validation.downvotes_count
+            analysis['validation_active'] = validation.is_validation_active
+            analysis['validation_expired'] = validation.is_expired
+            analysis['confidence_score'] = validation.confidence_score
+            
+            # Calculate upvote percentage
+            if validation.total_votes > 0:
+                analysis['upvote_percentage'] = (validation.upvotes_count / validation.total_votes) * 100
+            
+            # Analyze vote distribution
+            analysis['vote_distribution'] = {
+                'upvote_ratio': validation.upvotes_count / max(validation.total_votes, 1),
+                'downvote_ratio': validation.downvotes_count / max(validation.total_votes, 1),
+                'vote_count_category': self._categorize_vote_count(validation.total_votes)
+            }
+            
+            # Calculate community trust score based on voting patterns
+            community_trust = self._calculate_community_trust(validation)
+            analysis['community_trust_score'] = community_trust
+            
+            # Analyze voter credibility (based on distance, timing, etc.)
+            voter_credibility = self._analyze_voter_credibility(validation)
+            analysis['voter_credibility'] = voter_credibility
+            
+            # Generate ML recommendation based on community data
+            recommendation, confidence = self._generate_community_based_recommendation(
+                validation, community_trust, voter_credibility
+            )
+            analysis['recommendation'] = recommendation
+            analysis['recommendation_confidence'] = confidence
+            
+            # Additional insights
+            analysis['insights'] = []
+            
+            if validation.total_votes == 0:
+                analysis['insights'].append('No community votes yet - wait for validation')
+            elif validation.total_votes < 3:
+                analysis['insights'].append('Low vote count - needs more community input')
+            elif analysis['upvote_percentage'] >= 80:
+                analysis['insights'].append('Strong community approval - high credibility')
+            elif analysis['upvote_percentage'] <= 20:
+                analysis['insights'].append('Strong community rejection - possible fake report')
+            elif 40 <= analysis['upvote_percentage'] <= 60:
+                analysis['insights'].append('Mixed community response - manual review recommended')
+            
+            if validation.is_expired and validation.total_votes == 0:
+                analysis['insights'].append('Validation expired without votes - low community engagement')
+            
+        except Exception as e:
+            analysis['error'] = str(e)
+            analysis['status'] = 'analysis_failed'
+        
+        return analysis
+    
+    def _categorize_vote_count(self, total_votes: int) -> str:
+        """Categorize the number of votes received"""
+        if total_votes == 0:
+            return 'no_votes'
+        elif total_votes < 3:
+            return 'very_low'
+        elif total_votes < 5:
+            return 'low'
+        elif total_votes < 10:
+            return 'moderate'
+        elif total_votes < 20:
+            return 'good'
+        else:
+            return 'excellent'
+    
+    def _calculate_community_trust(self, validation) -> float:
+        """Calculate trust score based on community voting patterns"""
+        if validation.total_votes == 0:
+            return 0.0
+        
+        # Base trust on vote ratio
+        upvote_ratio = validation.upvotes_count / validation.total_votes
+        
+        # Adjust for vote count (more votes = more reliable)
+        vote_weight = min(validation.total_votes / 10, 1.0)  # Caps at 10 votes
+        
+        # Calculate weighted trust score
+        trust_score = upvote_ratio * (0.7 + 0.3 * vote_weight)
+        
+        return round(trust_score, 3)
+    
+    def _analyze_voter_credibility(self, validation) -> float:
+        """Analyze credibility of voters based on voting patterns"""
+        votes = validation.votes.all()
+        
+        if not votes.exists():
+            return 0.0
+        
+        credibility_factors = []
+        
+        for vote in votes:
+            vote_credibility = 1.0
+            
+            # Distance factor (closer voters are more credible)
+            if vote.distance_from_report_km <= 1:
+                vote_credibility *= 1.0  # Very close
+            elif vote.distance_from_report_km <= 3:
+                vote_credibility *= 0.9  # Close
+            elif vote.distance_from_report_km <= 5:
+                vote_credibility *= 0.8  # Moderate distance
+            else:
+                vote_credibility *= 0.6  # Far
+            
+            # Time factor (earlier votes within window are more credible)
+            time_since_report = (vote.voted_at - validation.validation_start_time).total_seconds()
+            validation_window = validation.validation_duration_hours * 3600
+            if time_since_report / validation_window < 0.5:
+                vote_credibility *= 1.1  # Early vote
+            
+            # Comment factor (votes with comments are more credible)
+            if vote.comment and len(vote.comment) > 20:
+                vote_credibility *= 1.15
+            
+            credibility_factors.append(min(vote_credibility, 1.2))
+        
+        # Average credibility
+        avg_credibility = sum(credibility_factors) / len(credibility_factors)
+        return round(min(avg_credibility, 1.0), 3)
+    
+    def _generate_community_based_recommendation(self, validation, community_trust, voter_credibility) -> Tuple[str, float]:
+        """Generate ML recommendation based on community validation data"""
+        
+        # No votes case
+        if validation.total_votes == 0:
+            return 'NEEDS_REVIEW', 0.0
+        
+        # Calculate combined score
+        upvote_ratio = validation.upvotes_count / validation.total_votes
+        vote_count_factor = min(validation.total_votes / 10, 1.0)
+        
+        # Weighted scoring
+        combined_score = (
+            upvote_ratio * 0.4 +
+            community_trust * 0.3 +
+            voter_credibility * 0.2 +
+            vote_count_factor * 0.1
+        )
+        
+        # Decision thresholds
+        if combined_score >= 0.75 and validation.total_votes >= 3:
+            # Strong approval
+            if upvote_ratio >= 0.8:
+                return 'APPROVE', round(combined_score, 3)
+            else:
+                return 'NEEDS_REVIEW', round(combined_score, 3)
+        
+        elif combined_score >= 0.60 and validation.total_votes >= 5:
+            # Moderate approval with good vote count
+            if upvote_ratio >= 0.7:
+                return 'APPROVE', round(combined_score, 3)
+            else:
+                return 'NEEDS_REVIEW', round(combined_score, 3)
+        
+        elif combined_score < 0.40:
+            # Low score or high downvotes
+            return 'NEEDS_REVIEW', round(1.0 - combined_score, 3)
+        
+        else:
+            # Uncertain - needs manual review
+            return 'NEEDS_REVIEW', round(0.5, 3)
+    
     def _calculate_overall_scores(self, analysis) -> Dict:
         """Calculate overall confidence and verification scores"""
         scores = []
         weights = []
         
-        # Text analysis score
+        # Text analysis score (25%)
         if 'text' in analysis['analysis_results']:
             text_score = analysis['analysis_results']['text'].get('overall_text_score', 0)
             scores.append(text_score)
-            weights.append(0.3)
+            weights.append(0.25)
         
-        # Location analysis score
+        # Location analysis score (20%)
         if 'location' in analysis['analysis_results']:
             loc_analysis = analysis['analysis_results']['location']
             location_score = (
@@ -419,15 +623,15 @@ class MLHazardAnalyzer:
                 (0.8 if loc_analysis['risk_zone_assessment'] == 'high_risk' else 0.5) * 0.3
             )
             scores.append(location_score)
-            weights.append(0.25)
+            weights.append(0.20)
         
-        # Image analysis score
+        # Image analysis score (20%)
         if 'images' in analysis['analysis_results']:
             img_score = analysis['analysis_results']['images'].get('overall_image_score', 0)
             scores.append(img_score)
-            weights.append(0.25)
+            weights.append(0.20)
         
-        # Temporal analysis score
+        # Temporal analysis score (10%)
         if 'temporal' in analysis['analysis_results']:
             temp_analysis = analysis['analysis_results']['temporal']
             temporal_score = (
@@ -436,14 +640,40 @@ class MLHazardAnalyzer:
                 temp_analysis['seasonal_relevance'] * 0.4
             )
             scores.append(temporal_score)
-            weights.append(0.1)
+            weights.append(0.10)
         
-        # Historical context score
+        # Historical context score (10%)
         if 'historical' in analysis['analysis_results']:
             hist_analysis = analysis['analysis_results']['historical']
             historical_score = max(0, 1 - hist_analysis['duplicate_probability'])
             scores.append(historical_score)
-            weights.append(0.1)
+            weights.append(0.10)
+        
+        # Community validation score (15%)
+        if 'community' in analysis['analysis_results']:
+            comm_analysis = analysis['analysis_results']['community']
+            
+            if comm_analysis.get('validation_exists') and comm_analysis.get('total_votes', 0) > 0:
+                # Calculate community score based on multiple factors
+                upvote_ratio = comm_analysis.get('upvote_percentage', 0) / 100
+                community_trust = comm_analysis.get('community_trust_score', 0)
+                voter_credibility = comm_analysis.get('voter_credibility', 0)
+                vote_count_factor = min(comm_analysis.get('total_votes', 0) / 10, 1.0)
+                
+                # Weighted community score
+                community_score = (
+                    upvote_ratio * 0.4 +
+                    community_trust * 0.3 +
+                    voter_credibility * 0.2 +
+                    vote_count_factor * 0.1
+                )
+                
+                scores.append(community_score)
+                weights.append(0.15)
+            else:
+                # No community validation - neutral score with reduced weight
+                scores.append(0.5)
+                weights.append(0.05)
         
         # Calculate weighted average
         if scores and weights:
@@ -460,10 +690,51 @@ class MLHazardAnalyzer:
         overall_score = analysis['overall_score']
         confidence = analysis['confidence']
         
+        # Community validation recommendations (highest priority)
+        if 'community' in analysis['analysis_results']:
+            comm_analysis = analysis['analysis_results']['community']
+            
+            if comm_analysis.get('validation_exists'):
+                total_votes = comm_analysis.get('total_votes', 0)
+                upvote_pct = comm_analysis.get('upvote_percentage', 0)
+                ml_recommendation = comm_analysis.get('recommendation', 'NEEDS_REVIEW')
+                rec_confidence = comm_analysis.get('recommendation_confidence', 0)
+                
+                # Generate community-based recommendations
+                if ml_recommendation == 'APPROVE' and total_votes >= 3:
+                    recommendations.append(
+                        f"✅ COMMUNITY APPROVED: {upvote_pct:.0f}% upvotes ({comm_analysis['upvotes']}↑/{comm_analysis['downvotes']}↓) "
+                        f"- Confidence: {rec_confidence:.1%}"
+                    )
+                    recommendations.append("👥 Strong community validation - recommend approval")
+                
+                elif total_votes >= 3 and upvote_pct < 40:
+                    recommendations.append(
+                        f"⚠️ COMMUNITY CONCERN: Only {upvote_pct:.0f}% upvotes ({comm_analysis['upvotes']}↑/{comm_analysis['downvotes']}↓)"
+                    )
+                    recommendations.append("🚨 High community rejection - investigate for fake report")
+                
+                elif 40 <= upvote_pct <= 70 and total_votes >= 3:
+                    recommendations.append(
+                        f"🤔 MIXED VALIDATION: {upvote_pct:.0f}% upvotes ({comm_analysis['upvotes']}↑/{comm_analysis['downvotes']}↓)"
+                    )
+                    recommendations.append("⚖️ Divided community opinion - manual review required")
+                
+                elif total_votes < 3:
+                    recommendations.append(
+                        f"⏳ LOW VOTE COUNT: Only {total_votes} vote(s) - needs more community validation"
+                    )
+                
+                # Add insights from community analysis
+                for insight in comm_analysis.get('insights', []):
+                    recommendations.append(f"💡 {insight}")
+            else:
+                recommendations.append("📢 No community validation yet - encourage nearby users to vote")
+        
         # High confidence recommendations
         if confidence >= 0.8 and overall_score >= 0.7:
             recommendations.extend([
-                "✅ HIGH CONFIDENCE: Recommend immediate verification and approval",
+                "✅ HIGH ML CONFIDENCE: Recommend immediate verification and approval",
                 "🎯 Strong evidence supports hazard classification",
                 "📍 Location data appears authentic and relevant"
             ])
@@ -471,7 +742,7 @@ class MLHazardAnalyzer:
         # Medium confidence recommendations  
         elif confidence >= 0.6 and overall_score >= 0.5:
             recommendations.extend([
-                "⚠️ MEDIUM CONFIDENCE: Requires manual review before approval",
+                "⚠️ MEDIUM ML CONFIDENCE: Requires manual review before approval",
                 "🔍 Consider requesting additional evidence",
                 "📞 Contact reporter for clarification if needed"
             ])
@@ -479,7 +750,7 @@ class MLHazardAnalyzer:
         # Low confidence recommendations
         else:
             recommendations.extend([
-                "❌ LOW CONFIDENCE: High scrutiny required before approval",
+                "❌ LOW ML CONFIDENCE: High scrutiny required before approval",
                 "🚨 Multiple verification factors indicate potential issues",
                 "🔄 Consider marking as 'needs more information'"
             ])
@@ -487,10 +758,11 @@ class MLHazardAnalyzer:
         # Specific recommendations based on analysis results
         if 'images' in analysis['analysis_results']:
             img_analysis = analysis['analysis_results']['images']
-            if img_analysis['geotagged_count'] == 0:
-                recommendations.append("📷 No geotagged images - request location verification")
-            elif img_analysis.get('geotagged_percentage', 0) < 0.5:
-                recommendations.append("📍 Only some images geotagged - partial location verification")
+            if img_analysis.get('status') != 'no_images':
+                if img_analysis.get('geotagged_count', 0) == 0:
+                    recommendations.append("📷 No geotagged images - request location verification")
+                elif img_analysis.get('geotagged_percentage', 0) < 0.5:
+                    recommendations.append("📍 Only some images geotagged - partial location verification")
         
         if 'historical' in analysis['analysis_results']:
             hist_analysis = analysis['analysis_results']['historical']
@@ -508,6 +780,32 @@ class MLHazardAnalyzer:
         
         overall_score = analysis['overall_score']
         confidence = analysis['confidence']
+        
+        # Community validation actions (highest priority)
+        if 'community' in analysis['analysis_results']:
+            comm_analysis = analysis['analysis_results']['community']
+            
+            if comm_analysis.get('validation_exists') and comm_analysis.get('total_votes', 0) >= 3:
+                ml_recommendation = comm_analysis.get('recommendation', 'NEEDS_REVIEW')
+                upvote_pct = comm_analysis.get('upvote_percentage', 0)
+                
+                # Strong community approval
+                if ml_recommendation == 'APPROVE' and upvote_pct >= 80:
+                    actions.append({
+                        'action': 'community_auto_approve',
+                        'reason': f'Strong community approval ({upvote_pct:.0f}% upvotes)',
+                        'priority': 'high',
+                        'community_votes': f"{comm_analysis['upvotes']}↑/{comm_analysis['downvotes']}↓"
+                    })
+                
+                # Strong community rejection
+                elif upvote_pct < 30:
+                    actions.append({
+                        'action': 'flag_for_review',
+                        'reason': f'Community rejection detected ({upvote_pct:.0f}% upvotes)',
+                        'priority': 'critical',
+                        'community_votes': f"{comm_analysis['upvotes']}↑/{comm_analysis['downvotes']}↓"
+                    })
         
         # Auto-approval for high-confidence reports
         if confidence >= 0.85 and overall_score >= 0.8:

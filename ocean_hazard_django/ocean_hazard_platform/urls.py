@@ -21,6 +21,10 @@ from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 from .admin import admin_site
 
+# Import hardware device views
+from reports.views import hardware_device_alert, keypad_device_alert, remote_device_alert, voice_webhook, voice_transcription_callback, anonymous_report
+from reports.views_community_validation import nearby_reports_for_validation, submit_community_vote, validation_detail, api_nearby_validations, api_submit_vote
+
 # Import ViewSets (we'll create these)
 # from users.views import UserViewSet
 # from sensors.views import SensorViewSet, SensorReadingViewSet
@@ -44,6 +48,29 @@ urlpatterns = [
     path('admin/', admin_site.urls),
     path('api/', include(router.urls)),
     path('api/auth/', include('rest_framework.urls')),
+    
+    # Hardware Device API Endpoints (ESP8266/ESP32)
+    path('api/hardware/esp8266/', hardware_device_alert, name='hardware_device_alert'),
+    path('api/hardware/keypad/', keypad_device_alert, name='keypad_device_alert'),
+    path('api/hardware/remote/', remote_device_alert, name='remote_device_alert'),
+    
+    # Twilio Voice Webhook
+    path('reports/voice/', voice_webhook, name='voice_webhook'),
+    path('reports/voice/transcription/', voice_transcription_callback, name='voice_transcription'),
+    
+    # Anonymous Report API
+    path('api/anonymous-report/', anonymous_report, name='anonymous_report'),
+    
+    # Community Validation
+    path('reports/validate/nearby/', nearby_reports_for_validation, name='nearby_validations'),
+    path('reports/validate/<int:validation_id>/', validation_detail, name='validation_detail'),
+    path('reports/validate/<int:validation_id>/vote/', submit_community_vote, name='submit_vote'),
+    
+    # Community Validation API
+    path('api/validations/nearby/', api_nearby_validations, name='api_nearby_validations'),
+    path('api/validations/vote/', api_submit_vote, name='api_submit_vote'),
+    
+    # Other app URLs
     path('accounts/', include('allauth.urls')),  # Google OAuth
     path('chatbot/', include('chatbot.urls')),
     path('gamification/', include('gamification.urls')),

@@ -78,6 +78,19 @@ class User(AbstractUser):
         help_text='User profile picture'
     )
     
+    aadhar_number = models.CharField(
+        max_length=12,
+        blank=True,
+        help_text='Aadhar card number (12 digits) for verification'
+    )
+    
+    aadhar_photo = models.ImageField(
+        upload_to='aadhar_documents/%Y/%m/%d/',
+        blank=True,
+        null=True,
+        help_text='Aadhar card photo for identity verification'
+    )
+    
     class Meta:
         db_table = 'users_user'
         verbose_name = 'User'

@@ -3,6 +3,9 @@ from django.utils import timezone
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 
+# Import community validation models
+from .models_community_validation import CommunityValidation, CommunityVote
+
 
 class Report(models.Model):
     """Hazard reports submitted by users or detected by sensors"""
@@ -192,6 +195,13 @@ class Report(models.Model):
         help_text='Voice recording submitted with the report'
     )
     
+    voice_recording_url = models.URLField(
+        max_length=500,
+        null=True,
+        blank=True,
+        help_text='URL to Twilio voice recording'
+    )
+    
     class Meta:
         db_table = 'reports_report'
         verbose_name = 'Report'
@@ -331,3 +341,172 @@ class ReportComment(models.Model):
     
     def __str__(self):
         return f"Comment on {self.report.id} by {self.author.username}"
+
+
+class HardwareDeviceReport(models.Model):
+    """Reports submitted from IoT hardware devices by people WITHOUT mobile phones"""
+    
+    HAZARD_TYPES = [
+        ('cyclone', 'Cyclone'),
+        ('tsunami', 'Tsunami'),
+        ('storm', 'Storm Surge'),
+        ('flood', 'Coastal Flooding'),
+        ('pollution', 'Oil Spill/Pollution'),
+        ('accident', 'Ship Accident'),
+        ('erosion', 'Coastal Erosion'),
+        ('jellyfish', 'Jellyfish Outbreak'),
+        ('debris', 'Marine Debris'),
+        ('emergency', 'General Emergency'),
+    ]
+    
+    STATUS_CHOICES = [
+        ('pending', 'Pending Review'),
+        ('verified', 'Verified'),
+        ('rejected', 'Rejected'),
+        ('false_alarm', 'False Alarm'),
+    ]
+    
+    # Device Information
+    device_id = models.CharField(
+        max_length=50,
+        help_text='Unique device identifier (e.g., IR_REMOTE_001, ESP8266_KEYPAD_002)'
+    )
+    
+    device_type = models.CharField(
+        max_length=50,
+        default='ESP8266',
+        help_text='Type of hardware device (ESP8266, ESP32, Arduino, etc.)'
+    )
+    
+    # Alert Information
+    hazard_type = models.CharField(
+        max_length=20,
+        choices=HAZARD_TYPES,
+        help_text='Type of hazard reported via button press'
+    )
+    
+    hazard_code = models.CharField(
+        max_length=2,
+        blank=True,
+        help_text='Button code pressed (1-9)'
+    )
+    
+    # Location
+    latitude = models.FloatField(
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+        help_text='Device GPS latitude'
+    )
+    
+    longitude = models.FloatField(
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+        help_text='Device GPS longitude'
+    )
+    
+    location_name = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Human-readable location (e.g., Visakhapatnam Beach)'
+    )
+    
+    # Timestamps
+    alert_time = models.DateTimeField(
+        default=timezone.now,
+        help_text='When the alert was sent from device'
+    )
+    
+    received_time = models.DateTimeField(
+        auto_now_add=True,
+        help_text='When the server received the alert'
+    )
+    
+    # Verification
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='pending',
+        help_text='Current status of the hardware report'
+    )
+    
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_hardware_reports',
+        help_text='Admin who verified this report'
+    )
+    
+    verified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the report was verified'
+    )
+    
+    admin_notes = models.TextField(
+        blank=True,
+        help_text='Internal notes from admin review'
+    )
+    
+    # Device Reliability Tracking
+    device_reliability_score = models.IntegerField(
+        default=100,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text='Reliability score of this device (0-100)'
+    )
+    
+    # LED Confirmation (if device sent confirmation)
+    led_pattern_confirmed = models.BooleanField(
+        default=False,
+        help_text='Whether device confirmed LED pattern was shown'
+    )
+    
+    buzzer_confirmed = models.BooleanField(
+        default=False,
+        help_text='Whether device confirmed buzzer was activated'
+    )
+    
+    class Meta:
+        db_table = 'reports_hardware_device'
+        verbose_name = 'Hardware Device Report'
+        verbose_name_plural = 'Hardware Device Reports (No Mobile Phone)'
+        ordering = ['-alert_time']
+    
+    def __str__(self):
+        return f"{self.device_id} - {self.get_hazard_type_display()} at {self.alert_time.strftime('%H:%M:%S')}"
+    
+    def approve(self, admin_user):
+        """Approve this hardware report"""
+        self.status = 'verified'
+        self.verified_by = admin_user
+        self.verified_at = timezone.now()
+        self.save()
+        
+        # Optionally create a regular Report for public display
+        Report.objects.create(
+            report_type='other',
+            title=f"🚨 Hardware Alert: {self.get_hazard_type_display()}",
+            description=f"Emergency alert from IoT device {self.device_id}. Location: {self.location_name or 'Unknown'}",
+            location=self.location_name or f"GPS: {self.latitude}, {self.longitude}",
+            latitude=self.latitude,
+            longitude=self.longitude,
+            severity='critical',
+            status='verified',
+            verified=True,
+            reporter_type='sensor',
+            verified_by=admin_user,
+            date_verified=timezone.now()
+        )
+    
+    def reject(self, admin_user, reason=''):
+        """Reject this hardware report"""
+        self.status = 'rejected'
+        self.verified_by = admin_user
+        self.verified_at = timezone.now()
+        if reason:
+            self.admin_notes = reason
+        self.save()
+        
+        # Reduce device reliability score
+        self.device_reliability_score = max(0, self.device_reliability_score - 10)
+        self.save()
+

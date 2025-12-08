@@ -13,6 +13,9 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 from .models import Report, ReportImage, ReportComment
 from .ml_analyzer import ml_analyzer, ml_engine
@@ -87,7 +90,7 @@ class EnhancedMLReportAdmin(admin.ModelAdmin):
     
     # Add ML-specific actions
     actions = ['run_ml_analysis', 'approve_high_confidence', 'flag_duplicates', 'escalate_critical',
-              'mark_verified', 'mark_resolved', 'mark_dismissed', 'increase_priority']
+              'mark_verified', 'mark_resolved', 'mark_dismissed', 'increase_priority', 'force_delete_reports']
     
     class Media:
         css = {
@@ -96,43 +99,71 @@ class EnhancedMLReportAdmin(admin.ModelAdmin):
         js = ('admin/js/ml_analysis.js',)
     
     def delete_queryset(self, request, queryset):
-        """Override delete to handle foreign key constraints gracefully"""
-        from django.db import IntegrityError
+        """Override delete to handle cascade deletions properly"""
+        from django.db import IntegrityError, transaction
         from django.contrib import messages as django_messages
         
         failed_deletes = []
         success_count = 0
+        total_count = queryset.count()
         
         for obj in queryset:
             try:
-                obj.delete()
-                success_count += 1
-            except IntegrityError:
-                failed_deletes.append(str(obj.id))
+                with transaction.atomic():
+                    report_id = obj.id
+                    # The pre_delete signal will handle cascade cleanup
+                    obj.delete()
+                    success_count += 1
+                    logger.info(f"✅ Successfully deleted report {report_id}")
+            except IntegrityError as e:
+                failed_deletes.append(f"{obj.id} ({str(e)[:50]})")
+                logger.error(f"❌ Failed to delete report {obj.id}: {e}")
+            except Exception as e:
+                failed_deletes.append(f"{obj.id} ({str(e)[:50]})")
+                logger.error(f"❌ Unexpected error deleting report {obj.id}: {e}")
         
         if success_count > 0:
-            django_messages.success(request, f'{success_count} report(s) deleted successfully.')
+            django_messages.success(
+                request, 
+                f'✅ Successfully deleted {success_count} of {total_count} report(s). '
+                f'All related data (validations, rewards, alerts) have been removed.'
+            )
         
         if failed_deletes:
-            django_messages.error(
+            django_messages.warning(
                 request, 
-                f'Could not delete {len(failed_deletes)} report(s) due to dependencies: {", ".join(failed_deletes)}. '
-                f'These reports have related reward transactions or other references that must be removed first.'
+                f'⚠️ Could not delete {len(failed_deletes)} report(s): {", ".join(failed_deletes[:3])}' +
+                (f' and {len(failed_deletes) - 3} more...' if len(failed_deletes) > 3 else '')
             )
     
     def delete_model(self, request, obj):
-        """Override delete for single object"""
-        from django.db import IntegrityError
+        """Override delete for single object with cascade cleanup"""
+        from django.db import IntegrityError, transaction
         from django.contrib import messages as django_messages
         
+        report_id = obj.id
         try:
-            super().delete_model(request, obj)
-        except IntegrityError:
+            with transaction.atomic():
+                # The pre_delete signal will handle cascade cleanup
+                super().delete_model(request, obj)
+                django_messages.success(
+                    request,
+                    f'✅ Report {report_id} deleted successfully. All related data removed.'
+                )
+                logger.info(f"✅ Successfully deleted report {report_id}")
+        except IntegrityError as e:
             django_messages.error(
                 request,
-                f'Cannot delete report {obj.id} because it has related reward transactions or other dependencies. '
-                f'Please remove those dependencies first.'
+                f'❌ Cannot delete report {report_id}: {str(e)}'
             )
+            logger.error(f"❌ Failed to delete report {report_id}: {e}")
+            raise
+        except Exception as e:
+            django_messages.error(
+                request,
+                f'❌ Error deleting report {report_id}: {str(e)}'
+            )
+            logger.error(f"❌ Unexpected error deleting report {report_id}: {e}")
             raise
     
     def get_urls(self):
@@ -367,9 +398,32 @@ class EnhancedMLReportAdmin(admin.ModelAdmin):
                 f"📍 Location Valid: {'Yes' if analysis['analysis_results'].get('location', {}).get('coordinate_validity') else 'No'}",
                 f"📷 Images: {analysis['analysis_results'].get('images', {}).get('image_count', 0)} total",
                 f"🏷️ Geotagged: {analysis['analysis_results'].get('images', {}).get('geotagged_count', 0)}",
+            ]
+            
+            # Add community validation metrics if available
+            if 'community' in analysis['analysis_results']:
+                comm_analysis = analysis['analysis_results']['community']
+                if comm_analysis.get('validation_exists'):
+                    summary_lines.extend([
+                        "",
+                        "👥 Community Validation:",
+                        f"   Total Votes: {comm_analysis.get('total_votes', 0)}",
+                        f"   Upvotes: {comm_analysis.get('upvotes', 0)} ↑",
+                        f"   Downvotes: {comm_analysis.get('downvotes', 0)} ↓",
+                        f"   Approval: {comm_analysis.get('upvote_percentage', 0):.0f}%",
+                        f"   ML Recommendation: {comm_analysis.get('recommendation', 'NEEDS_REVIEW')}",
+                        f"   Confidence: {comm_analysis.get('recommendation_confidence', 0):.1%}",
+                    ])
+                else:
+                    summary_lines.extend([
+                        "",
+                        "👥 Community Validation: Not available yet",
+                    ])
+            
+            summary_lines.extend([
                 "",
                 "🔍 Top Recommendations:",
-            ]
+            ])
             
             # Add top 3 recommendations
             for i, rec in enumerate(analysis.get('recommendations', [])[:3], 1):
@@ -514,6 +568,46 @@ class EnhancedMLReportAdmin(admin.ModelAdmin):
                 report.save()
         self.message_user(request, 'Priority increased for selected reports.')
     increase_priority.short_description = 'Increase priority of selected reports'
+    
+    def force_delete_reports(self, request, queryset):
+        """
+        Force delete reports including all related data
+        Removes from map, alerts, and all systems dynamically
+        """
+        from django.db import transaction
+        
+        total = queryset.count()
+        report_ids = list(queryset.values_list('id', 'title'))
+        success_count = 0
+        failed_count = 0
+        
+        for report in queryset:
+            try:
+                with transaction.atomic():
+                    report_id = report.id
+                    # Pre-delete signal will handle cascade cleanup
+                    report.delete()
+                    success_count += 1
+                    logger.info(f"🗑️ Admin force deleted report {report_id}")
+            except Exception as e:
+                failed_count += 1
+                logger.error(f"❌ Failed to force delete report {report.id}: {e}")
+        
+        if success_count > 0:
+            self.message_user(
+                request, 
+                f'🗑️ Successfully deleted {success_count} of {total} report(s). '
+                f'Removed from map, alerts, and all related systems.',
+                level=messages.SUCCESS
+            )
+        
+        if failed_count > 0:
+            self.message_user(
+                request,
+                f'⚠️ Failed to delete {failed_count} report(s). Check logs for details.',
+                level=messages.WARNING
+            )
+    force_delete_reports.short_description = '🗑️ Force Delete (including approved reports)'
     
     # Helper methods for quick ML calculations
     def _get_quick_confidence_score(self, obj) -> float:
