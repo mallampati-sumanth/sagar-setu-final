@@ -26,3 +26,7 @@ numpy==2.0.0
 scikit-learn==1.5.0
 # Location & Distance Calculations
 geopy==2.4.1
+huggingface_hub==1.2.1
+# Translation & Speech Recognition
+deep-translator==1.11.4
+langdetect==1.0.9

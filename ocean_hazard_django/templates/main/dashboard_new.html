@@ -817,6 +817,15 @@
                         <div class="activity-meta">
                             <i class="fas fa-map-marker-alt me-1"></i>{{ report.location|truncatewords:4 }}
                         </div>
+                        {% with img=report.images.first %}
+                            {% if img and img.classification_completed %}
+                                <div class="activity-meta" style="margin-top: 6px;">
+                                    <span class="badge rounded-pill bg-primary" style="margin-right: 6px;">AI: {% if img.is_ai_generated %}Generated{% else %}Real{% endif %} ({{ img.ai_confidence }}%)</span>
+                                    <span class="badge rounded-pill bg-info" style="margin-right: 6px;">Hazard: {{ img.detected_hazard_type|default:"other"|title }}</span>
+                                    <span class="badge rounded-pill bg-warning text-dark">Severity: {{ img.ml_severity|default:"medium"|title }}</span>
+                                </div>
+                            {% endif %}
+                        {% endwith %}
                     </div>
                     <div class="activity-time">
                         {{ report.date_reported|timesince }} ago

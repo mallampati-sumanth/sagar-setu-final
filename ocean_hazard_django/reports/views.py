@@ -414,6 +414,7 @@ def voice_webhook(request):
 def voice_transcription_callback(request):
     """
     Receives transcription from Twilio after voice recording
+    Automatically detects language and translates to English if needed
     """
     from django.http import HttpResponse
     from messaging.models import VoiceCallReport
@@ -433,6 +434,26 @@ def voice_transcription_callback(request):
             voice_report.status = 'transcribed'
             voice_report.save()
             print(f"✅ Updated VoiceCallReport #{voice_report.id} with transcription")
+            
+            # Detect language and translate if needed
+            try:
+                print(f"🌐 Processing language detection and translation...")
+                translation_result = voice_report.translate_transcription()
+                
+                if translation_result:
+                    lang_name = translation_result.get('source_language_name', 'Unknown')
+                    needs_trans = translation_result.get('needs_translation', False)
+                    
+                    if needs_trans:
+                        print(f"✅ Detected {lang_name} and translated to English")
+                        print(f"   Original: {transcription_text[:50]}...")
+                        print(f"   Translation: {translation_result.get('translated_text', '')[:50]}...")
+                    else:
+                        print(f"✅ Detected {lang_name} (no translation needed)")
+            except Exception as trans_error:
+                print(f"⚠️ Translation failed: {trans_error}")
+                import traceback
+                traceback.print_exc()
         else:
             print(f"⚠️ No VoiceCallReport found for Call SID: {call_sid}")
     except Exception as e:

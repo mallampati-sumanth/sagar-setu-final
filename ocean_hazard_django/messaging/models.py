@@ -138,6 +138,30 @@ class VoiceCallReport(models.Model):
         help_text='Confidence score of auto-transcription (0.0-1.0)'
     )
     
+    # Translation Fields (for regional languages)
+    original_language = models.CharField(
+        max_length=10, 
+        blank=True,
+        help_text='Original language code detected (e.g., te, hi, ta)'
+    )
+    original_language_name = models.CharField(
+        max_length=50,
+        blank=True,
+        help_text='Human-readable language name (e.g., Telugu, Hindi)'
+    )
+    english_translation = models.TextField(
+        blank=True,
+        help_text='English translation of transcription (if not already English)'
+    )
+    translation_confidence = models.FloatField(
+        blank=True, null=True,
+        help_text='Confidence score of translation (0.0-1.0)'
+    )
+    needs_translation = models.BooleanField(
+        default=False,
+        help_text='Whether transcription requires translation to English'
+    )
+    
     # Parsed Information from Call
     hazard_type = models.CharField(max_length=20, choices=HAZARD_TYPE_CHOICES, blank=True, null=True)
     severity = models.CharField(max_length=10, choices=SEVERITY_CHOICES, default='medium')
@@ -170,6 +194,41 @@ class VoiceCallReport(models.Model):
             import uuid
             self.report_id = f"VOICE-{str(uuid.uuid4())[:8].upper()}"
         super().save(*args, **kwargs)
+    
+    def translate_transcription(self):
+        """
+        Detect language and translate transcription to English if needed
+        """
+        from messaging.voice_translator import get_voice_translator
+        
+        if not self.audio_transcription or self.audio_transcription.strip() in ['', 'Pending transcription from Twilio...']:
+            return
+        
+        translator = get_voice_translator()
+        result = translator.process_voice_transcription(self.audio_transcription)
+        
+        # Update model fields
+        self.original_language = result['source_language']
+        self.original_language_name = result['source_language_name']
+        self.english_translation = result['translated_text']
+        self.translation_confidence = result['translation_confidence']
+        self.needs_translation = result['needs_translation']
+        
+        # Update status if transcription was translated
+        if self.needs_translation and self.status == 'transcribed':
+            self.status = 'processing'
+        
+        self.save()
+        
+        return result
+    
+    def get_display_text(self):
+        """
+        Get the text to display (English translation if available, otherwise original)
+        """
+        if self.english_translation and self.needs_translation:
+            return self.english_translation
+        return self.audio_transcription or "No transcription available"
     
     def __str__(self):
         return f"Voice Report {self.report_id} from {self.phone_number}"

@@ -10,11 +10,27 @@ from .admin_ml import EnhancedMLReportAdmin
 
 
 class ReportImageInline(admin.TabularInline):
-    """Inline admin for report images with geotag info"""
+    """Inline admin for report images with geotag info and ML classification"""
     model = ReportImage
     extra = 1
     readonly_fields = ('uploaded_at', 'gps_latitude', 'gps_longitude', 'gps_timestamp', 
-                      'camera_make', 'camera_model', 'location_status')
+                      'camera_make', 'camera_model', 'location_status', 'ml_classification_status',
+                      'ai_detection_badge', 'hazard_detection_badge')
+    
+    fieldsets = (
+        ('Image', {
+            'fields': ('image', 'caption')
+        }),
+        ('EXIF Data', {
+            'fields': ('gps_latitude', 'gps_longitude', 'gps_timestamp', 
+                      'camera_make', 'camera_model', 'location_status'),
+            'classes': ('collapse',)
+        }),
+        ('ML Classification', {
+            'fields': ('ml_classification_status', 'ai_detection_badge', 'hazard_detection_badge'),
+            'classes': ('collapse',)
+        }),
+    )
     
     def location_status(self, obj):
         """Show location verification status"""
@@ -31,6 +47,67 @@ class ReportImageInline(admin.TabularInline):
             return format_html('<span style="color: orange;">⚠ No Report Location</span>')
         return format_html('<span style="color: gray;">No GPS Data</span>')
     location_status.short_description = 'Location Status'
+    
+    def ml_classification_status(self, obj):
+        """Show ML classification status"""
+        if obj.classification_completed:
+            return format_html(
+                '<span style="color: green; font-weight: bold;">✓ Classified</span><br>'
+                '<small style="color: #666;">at {}</small>',
+                obj.classified_at.strftime('%Y-%m-%d %H:%M') if obj.classified_at else 'Unknown'
+            )
+        return format_html('<span style="color: orange;">⏳ Not Classified Yet</span>')
+    ml_classification_status.short_description = 'ML Status'
+    
+    def ai_detection_badge(self, obj):
+        """Show AI generation detection result"""
+        if not obj.classification_completed:
+            return format_html('<span style="color: #999;">-</span>')
+        
+        if obj.is_ai_generated:
+            color = '#d32f2f'  # Red for AI
+            icon = '🤖'
+            text = 'AI Generated'
+        else:
+            color = '#388e3c'  # Green for real
+            icon = '📷'
+            text = 'Real Photo'
+        
+        return format_html(
+            '<div style="background: {}; color: white; padding: 4px 8px; border-radius: 4px; display: inline-block;">'
+            '{} {} ({}% confidence)</div>',
+            color, icon, text, obj.ai_confidence
+        )
+    ai_detection_badge.short_description = 'AI Detection'
+    
+    def hazard_detection_badge(self, obj):
+        """Show hazard type detection result"""
+        if not obj.classification_completed:
+            return format_html('<span style="color: #999;">-</span>')
+        
+        # Severity colors
+        severity_colors = {
+            'critical': '#d32f2f',
+            'high': '#f57c00',
+            'medium': '#1976d2',
+            'low': '#388e3c'
+        }
+        
+        color = severity_colors.get(obj.ml_severity, '#666')
+        
+        return format_html(
+            '<div style="padding: 4px;">'
+            '<strong>{}</strong> ({}% confidence)<br>'
+            '<span style="background: {}; color: white; padding: 2px 6px; border-radius: 3px; font-size: 0.9em;">{}</span><br>'
+            '<small style="color: #666;">{}</small>'
+            '</div>',
+            obj.detected_hazard_type.replace('_', ' ').title() if obj.detected_hazard_type else 'Unknown',
+            obj.hazard_confidence,
+            color,
+            obj.ml_severity.upper() if obj.ml_severity else 'UNKNOWN',
+            obj.ml_description[:100] + '...' if obj.ml_description and len(obj.ml_description) > 100 else obj.ml_description or ''
+        )
+    hazard_detection_badge.short_description = 'Hazard Detection'
 
 
 class ReportCommentInline(admin.TabularInline):
@@ -259,14 +336,19 @@ class ReportAdmin(admin.ModelAdmin):
 
 @admin.register(ReportImage)
 class ReportImageAdmin(admin.ModelAdmin):
-    """Admin interface for ReportImage model with geotag details"""
+    """Admin interface for ReportImage model with geotag details and ML classification"""
     
-    list_display = ('report', 'caption', 'uploaded_at', 'geotag_status', 'camera_info')
-    list_filter = ('uploaded_at', 'camera_make')
-    search_fields = ('report__id', 'caption', 'camera_make', 'camera_model')
+    list_display = ('report', 'caption', 'uploaded_at', 'geotag_status', 'camera_info', 
+                   'ml_status_display', 'ai_badge', 'hazard_badge')
+    list_filter = ('uploaded_at', 'camera_make', 'classification_completed', 'is_ai_generated', 
+                  'detected_hazard_type', 'ml_severity')
+    search_fields = ('report__id', 'caption', 'camera_make', 'camera_model', 'detected_hazard_type')
     ordering = ('-uploaded_at',)
     readonly_fields = ('uploaded_at', 'gps_latitude', 'gps_longitude', 'gps_timestamp',
-                      'camera_make', 'camera_model')
+                      'camera_make', 'camera_model', 'classification_completed', 'classified_at',
+                      'ml_status_display', 'ai_badge', 'hazard_badge', 'ml_analysis_display')
+    
+    actions = ['classify_with_gemini']
     
     fieldsets = (
         ('Basic Information', {
@@ -279,6 +361,23 @@ class ReportImageAdmin(admin.ModelAdmin):
         ('Camera Information', {
             'fields': ('camera_make', 'camera_model'),
             'description': 'Device information from image metadata'
+        }),
+        ('ML Classification (Gemini AI)', {
+            'fields': (
+                'ml_status_display',
+                'ai_badge',
+                'hazard_badge',
+                'is_ai_generated',
+                'ai_confidence',
+                'detected_hazard_type',
+                'hazard_confidence',
+                'ml_severity',
+                'ml_description',
+                'ml_analysis_display',
+                'classification_completed',
+                'classified_at'
+            ),
+            'description': 'AI-powered image classification using Google Gemini Vision API'
         }),
     )
     
@@ -295,6 +394,127 @@ class ReportImageAdmin(admin.ModelAdmin):
             return f"{obj.camera_make} {obj.camera_model}".strip()
         return "Unknown"
     camera_info.short_description = 'Camera'
+    
+    def ml_status_display(self, obj):
+        """Show ML classification status"""
+        if obj.classification_completed:
+            return format_html(
+                '<span style="color: green; font-weight: bold;">✓ Classified</span><br>'
+                '<small style="color: #666;">at {}</small>',
+                obj.classified_at.strftime('%Y-%m-%d %H:%M') if obj.classified_at else 'Unknown'
+            )
+        return format_html(
+            '<span style="color: orange; font-weight: bold;">⏳ Not Classified</span><br>'
+            '<small style="color: #999;">Use "Classify with Gemini AI" action</small>'
+        )
+    ml_status_display.short_description = 'ML Status'
+    
+    def ai_badge(self, obj):
+        """Show AI detection badge"""
+        if not obj.classification_completed:
+            return format_html('<span style="color: #999;">-</span>')
+        
+        if obj.is_ai_generated:
+            return format_html(
+                '<span style="background: #d32f2f; color: white; padding: 4px 8px; border-radius: 4px; display: inline-block;">'
+                '🤖 AI ({}%)</span>',
+                obj.ai_confidence
+            )
+        else:
+            return format_html(
+                '<span style="background: #388e3c; color: white; padding: 4px 8px; border-radius: 4px; display: inline-block;">'
+                '📷 Real ({}%)</span>',
+                obj.ai_confidence
+            )
+    ai_badge.short_description = 'AI Detection'
+    
+    def hazard_badge(self, obj):
+        """Show hazard detection badge"""
+        if not obj.classification_completed or not obj.detected_hazard_type:
+            return format_html('<span style="color: #999;">-</span>')
+        
+        severity_colors = {
+            'critical': '#d32f2f',
+            'high': '#f57c00',
+            'medium': '#1976d2',
+            'low': '#388e3c'
+        }
+        color = severity_colors.get(obj.ml_severity, '#666')
+        
+        return format_html(
+            '<div style="line-height: 1.5;">'
+            '<strong>{}</strong> ({}%)<br>'
+            '<span style="background: {}; color: white; padding: 2px 6px; border-radius: 3px; font-size: 0.85em;">{}</span>'
+            '</div>',
+            obj.detected_hazard_type.replace('_', ' ').title(),
+            obj.hazard_confidence,
+            color,
+            obj.ml_severity.upper() if obj.ml_severity else 'UNKNOWN'
+        )
+    hazard_badge.short_description = 'Hazard Type'
+    
+    def ml_analysis_display(self, obj):
+        """Display full ML analysis"""
+        if obj.ml_analysis:
+            return format_html(
+                '<div style="background: #f5f5f5; padding: 10px; border-radius: 4px; max-width: 600px;">'
+                '<pre style="white-space: pre-wrap; font-family: monospace; font-size: 12px;">{}</pre>'
+                '</div>',
+                obj.ml_analysis
+            )
+        return format_html('<span style="color: #999;">No analysis available</span>')
+    ml_analysis_display.short_description = 'Full AI Analysis'
+    
+    def classify_with_gemini(self, request, queryset):
+        """Admin action to classify selected images with Gemini AI"""
+        from django.contrib import messages
+        
+        classified_count = 0
+        failed_count = 0
+        
+        for image in queryset:
+            try:
+                success = image.classify_image()
+                if success:
+                    classified_count += 1
+                    self.message_user(
+                        request,
+                        f"✓ Classified image for report #{image.report.id}: "
+                        f"{'🤖 AI' if image.is_ai_generated else '📷 Real'} | "
+                        f"{image.detected_hazard_type.replace('_', ' ').title()} "
+                        f"({image.ml_severity.upper()})",
+                        messages.SUCCESS
+                    )
+                else:
+                    failed_count += 1
+                    self.message_user(
+                        request,
+                        f"✗ Failed to classify image for report #{image.report.id}",
+                        messages.ERROR
+                    )
+            except Exception as e:
+                failed_count += 1
+                self.message_user(
+                    request,
+                    f"✗ Error classifying report #{image.report.id}: {str(e)}",
+                    messages.ERROR
+                )
+        
+        if classified_count > 0:
+            self.message_user(
+                request,
+                f"Successfully classified {classified_count} image(s)",
+                messages.SUCCESS
+            )
+        
+        if failed_count > 0:
+            self.message_user(
+                request,
+                f"Failed to classify {failed_count} image(s). Check API quota or image file existence.",
+                messages.WARNING
+            )
+    
+    classify_with_gemini.short_description = "🤖 Classify selected images with Gemini AI"
 
 
 @admin.register(ReportComment)
@@ -585,8 +805,9 @@ class HardwareDeviceReportAdmin(admin.ModelAdmin):
     
     class Media:
         css = {
-            'all': ('admin/css/hardware_device_admin.css',)
+            'all': ('admin/css/hardware_device_admin.css', 'admin/css/mobile_responsive.css')
         }
+        js = ('admin/js/mobile_responsive.js',)
 
 
 # Register models with custom admin site

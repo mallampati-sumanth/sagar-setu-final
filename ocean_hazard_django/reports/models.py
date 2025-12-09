@@ -293,6 +293,59 @@ class ReportImage(models.Model):
         help_text='Camera model from EXIF data'
     )
     
+    # ML Image Classification Fields
+    is_ai_generated = models.BooleanField(
+        default=False,
+        help_text='Whether image is AI-generated (detected by ML)'
+    )
+    
+    ai_confidence = models.IntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text='Confidence score for AI detection (0-100%)'
+    )
+    
+    detected_hazard_type = models.CharField(
+        max_length=30,
+        blank=True,
+        null=True,
+        help_text='Hazard type detected by ML classification'
+    )
+    
+    hazard_confidence = models.IntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+        help_text='Confidence score for hazard detection (0-100%)'
+    )
+    
+    ml_severity = models.CharField(
+        max_length=20,
+        blank=True,
+        null=True,
+        help_text='Severity detected by ML (low/medium/high/critical)'
+    )
+    
+    ml_description = models.TextField(
+        blank=True,
+        help_text='ML-generated description of the image'
+    )
+    
+    ml_analysis = models.TextField(
+        blank=True,
+        help_text='Detailed ML analysis'
+    )
+    
+    classification_completed = models.BooleanField(
+        default=False,
+        help_text='Whether ML classification has been performed'
+    )
+    
+    classified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When ML classification was performed'
+    )
+    
     class Meta:
         db_table = 'reports_image'
         verbose_name = 'Report Image'
@@ -301,6 +354,33 @@ class ReportImage(models.Model):
     
     def __str__(self):
         return f"Image for {self.report.id}"
+    
+    def classify_image(self):
+        """Classify image using Hugging Face AI (fallback to Gemini if HF fails)"""
+        from django.utils import timezone
+        
+        try:
+            from .huggingface_classifier import HuggingFaceImageClassifier
+            classifier = HuggingFaceImageClassifier()
+            text_hint = " ".join(filter(None, [self.caption, getattr(self.report, 'title', None)]))
+            result = classifier.analyze_image(self.image.path, text_hint=text_hint)
+            
+            # Update model fields
+            self.is_ai_generated = result['is_ai_generated']
+            self.ai_confidence = result['ai_confidence']
+            self.detected_hazard_type = result['hazard_type']
+            self.hazard_confidence = result['hazard_confidence']
+            self.ml_severity = result['severity']
+            self.ml_description = result['description']
+            self.ml_analysis = result['analysis']
+            self.classification_completed = True
+            self.classified_at = timezone.now()
+            self.save()
+            
+            return result
+        except Exception as e:
+            print(f"Classification error: {e}")
+            return None
 
 
 class ReportComment(models.Model):

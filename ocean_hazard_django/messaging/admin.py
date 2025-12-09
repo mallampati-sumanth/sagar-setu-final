@@ -59,25 +59,29 @@ class SMSReportAdmin(admin.ModelAdmin):
     admin_action_buttons.short_description = 'Actions'
     
     class Media:
-        js = ('admin/js/messaging_admin.js',)
+        js = ('admin/js/messaging_admin.js', 'admin/js/mobile_responsive.js')
         css = {
-            'all': ('admin/css/messaging_admin.css',)
+            'all': ('admin/css/messaging_admin.css', 'admin/css/mobile_responsive.css')
         }
 
 @admin.register(VoiceCallReport, site=admin_site)
 class VoiceCallReportAdmin(admin.ModelAdmin):
-    list_display = ['phone_number', 'extracted_location_display', 'hazard_type', 'duration_display', 'status', 'received_at', 'audio_player']
-    list_filter = ['status', 'hazard_type', 'detected_language', 'received_at']
-    search_fields = ['phone_number', 'audio_transcription', 'location']
-    readonly_fields = ['phone_number', 'call_sid', 'recording_url', 'audio_file', 'call_duration', 'received_at', 'audio_player', 'transcription_display', 'extracted_location_highlight']
-    actions = ['extract_location_from_transcription']
+    list_display = ['phone_number', 'language_display', 'extracted_location_display', 'hazard_type', 'duration_display', 'status', 'received_at', 'audio_player']
+    list_filter = ['status', 'hazard_type', 'original_language_name', 'needs_translation', 'received_at']
+    search_fields = ['phone_number', 'audio_transcription', 'english_translation', 'location']
+    readonly_fields = ['phone_number', 'call_sid', 'recording_url', 'audio_file', 'call_duration', 'received_at', 'audio_player', 'transcription_display', 'translation_display', 'extracted_location_highlight']
+    actions = ['extract_location_from_transcription', 'translate_voice_reports', 'mark_as_garbled_transcription']
     
     fieldsets = (
         ('Call Information', {
-            'fields': ('report_id', 'phone_number', 'call_sid', 'recording_url', 'audio_file', 'audio_player', 'call_duration', 'detected_language', 'received_at')
+            'fields': ('report_id', 'phone_number', 'call_sid', 'recording_url', 'audio_file', 'audio_player', 'call_duration', 'received_at')
         }),
         ('Transcription', {
             'fields': ('audio_transcription', 'transcription_display', 'transcription_confidence', 'extracted_location_highlight')
+        }),
+        ('Translation (Auto-detected)', {
+            'fields': ('original_language_name', 'original_language', 'needs_translation', 'english_translation', 'translation_display', 'translation_confidence'),
+            'description': 'Automatic language detection and translation to English'
         }),
         ('Hazard Details', {
             'fields': ('hazard_type', 'location', 'severity', 'description')
@@ -136,6 +140,54 @@ class VoiceCallReportAdmin(admin.ModelAdmin):
             )
         return "No transcription available"
     transcription_display.short_description = 'Transcription Preview'
+    
+    def language_display(self, obj):
+        """Display detected language in list view"""
+        if obj.original_language_name:
+            if obj.needs_translation:
+                return format_html(
+                    '<span style="background: #17a2b8; color: white; padding: 3px 8px; border-radius: 3px; font-size: 11px; font-weight: bold;">🌐 {} → EN</span>',
+                    obj.original_language_name
+                )
+            else:
+                return format_html(
+                    '<span style="background: #28a745; color: white; padding: 3px 8px; border-radius: 3px; font-size: 11px; font-weight: bold;">🌐 {}</span>',
+                    obj.original_language_name
+                )
+        return format_html('<span style="color: #999; font-style: italic;">Not detected</span>')
+    language_display.short_description = 'Language'
+    
+    def translation_display(self, obj):
+        """Display translation with comparison"""
+        if obj.needs_translation and obj.english_translation:
+            confidence_color = '#28a745' if obj.translation_confidence and obj.translation_confidence > 0.7 else '#ffc107'
+            
+            return format_html(
+                '<div style="max-width: 600px;">'
+                '<div style="margin-bottom: 15px; padding: 10px; background: #fff3e0; border: 2px solid #ff9800; border-radius: 5px;">'
+                '<div style="margin-bottom: 5px;"><strong style="color: #e65100;">📝 Original ({}):</strong></div>'
+                '<div style="color: #333; font-size: 13px; line-height: 1.4;">{}</div>'
+                '</div>'
+                '<div style="padding: 10px; background: #e8f5e9; border: 2px solid #4caf50; border-radius: 5px;">'
+                '<div style="margin-bottom: 5px;"><strong style="color: #1b5e20;">🌐 English Translation:</strong> '
+                '<span style="background: {}; color: white; padding: 2px 6px; border-radius: 3px; font-size: 11px; margin-left: 5px;">{}% Confidence</span></div>'
+                '<div style="color: #333; font-size: 13px; line-height: 1.4;">{}</div>'
+                '</div>'
+                '</div>',
+                obj.original_language_name,
+                obj.audio_transcription[:300] + ('...' if len(obj.audio_transcription) > 300 else ''),
+                confidence_color,
+                int((obj.translation_confidence or 0) * 100),
+                obj.english_translation[:300] + ('...' if len(obj.english_translation) > 300 else '')
+            )
+        elif obj.original_language == 'en' or not obj.needs_translation:
+            return format_html(
+                '<div style="padding: 10px; background: #e8f5e9; border: 1px solid #4caf50; border-radius: 3px;">'
+                '<span style="color: #1b5e20;">✓ Already in English - No translation needed</span>'
+                '</div>'
+            )
+        return format_html('<span style="color: #999;">No translation available</span>')
+    translation_display.short_description = 'Translation'
     
     def extracted_location_display(self, obj):
         """Display extracted location in list view"""
@@ -210,6 +262,74 @@ class VoiceCallReportAdmin(admin.ModelAdmin):
             messages.SUCCESS
         )
     extract_location_from_transcription.short_description = "🔍 Extract location from transcription"
+    
+    def translate_voice_reports(self, request, queryset):
+        """Admin action to translate voice reports from regional languages to English"""
+        translated_count = 0
+        already_english = 0
+        failed_count = 0
+        
+        for report in queryset:
+            if not report.audio_transcription or report.audio_transcription.strip() in ['', 'Pending transcription from Twilio...']:
+                continue
+            
+            try:
+                result = report.translate_transcription()
+                
+                if result:
+                    if result.get('needs_translation'):
+                        translated_count += 1
+                        self.message_user(
+                            request,
+                            f'✓ Translated {report.report_id} from {result.get("source_language_name", "Unknown")} to English',
+                            messages.SUCCESS
+                        )
+                    else:
+                        already_english += 1
+                else:
+                    failed_count += 1
+            except Exception as e:
+                failed_count += 1
+                self.message_user(
+                    request,
+                    f'✗ Translation failed for {report.report_id}: {str(e)}',
+                    messages.ERROR
+                )
+        
+        summary_msg = f'Translation complete: {translated_count} translated, {already_english} already in English'
+        if failed_count > 0:
+            summary_msg += f', {failed_count} failed'
+        
+        self.message_user(request, summary_msg, messages.INFO)
+    translate_voice_reports.short_description = "🌐 Translate voice reports to English"
+    
+    def mark_as_garbled_transcription(self, request, queryset):
+        """
+        Admin action to mark garbled Twilio transcriptions and flag for manual review
+        Use this when transcription is nonsensical English but actual speech was Telugu/Hindi
+        """
+        updated_count = 0
+        
+        for report in queryset:
+            # Update status to indicate garbled transcription
+            report.admin_notes = (report.admin_notes or '') + '\n\n[ADMIN NOTE] Twilio transcription is garbled/incorrect. Original speech likely in Telugu/Hindi. Requires manual transcription or re-recording.'
+            report.status = 'received'  # Reset to received for re-processing
+            
+            # Clear incorrect language detection
+            report.original_language = 'unknown'
+            report.original_language_name = 'Unknown (garbled transcription)'
+            report.needs_translation = False
+            report.english_translation = ''
+            
+            report.save()
+            updated_count += 1
+        
+        self.message_user(
+            request,
+            f'Marked {updated_count} report(s) as having garbled transcription. Status reset to "Received" for manual review.',
+            messages.WARNING
+        )
+    mark_as_garbled_transcription.short_description = "⚠️ Mark as garbled transcription (needs manual review)"
 
 @admin.register(MessageTemplate, site=admin_site)
 class MessageTemplateAdmin(admin.ModelAdmin):

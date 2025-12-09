@@ -41,6 +41,10 @@ CSRF_TRUSTED_ORIGINS = [
 # Get your free API key from: https://makersuite.google.com/app/apikey
 GEMINI_API_KEY = config('GEMINI_API_KEY', default=None)
 
+# Hugging Face API Token (Free, no quota limits)
+# Get your free token from: https://huggingface.co/settings/tokens
+HUGGINGFACE_TOKEN = config('HUGGINGFACE_TOKEN', default=None)
+
 # Google OAuth Configuration
 # Get credentials from: https://console.cloud.google.com/apis/credentials
 GOOGLE_OAUTH_CLIENT_ID = config('GOOGLE_OAUTH_CLIENT_ID', default='')
