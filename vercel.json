@@ -2,22 +2,25 @@
   "version": 2,
   "builds": [
     {
-      "src": "ocean_hazard_django/wsgi_vercel.py",
-      "use": "@vercel/python",
-      "config": { "maxLambdaSize": "15mb", "runtime": "python3.11" }
+      "src": "ocean_hazard_django/ocean_hazard_platform/wsgi.py",
+      "use": "@vercel/python"
+    },
+    {
+      "src": "ocean_hazard_django/build_files.sh",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "staticfiles_build"
+      }
     }
   ],
   "routes": [
     {
       "src": "/static/(.*)",
-      "dest": "/ocean_hazard_django/staticfiles/$1"
+      "dest": "/static/$1"
     },
     {
       "src": "/(.*)",
-      "dest": "ocean_hazard_django/wsgi_vercel.py"
+      "dest": "ocean_hazard_django/ocean_hazard_platform/wsgi.py"
     }
-  ],
-  "env": {
-    "DJANGO_SETTINGS_MODULE": "ocean_hazard_platform.settings"
-  }
+  ]
 }

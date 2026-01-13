@@ -375,3 +375,28 @@ LOGOUT_REDIRECT_URL = '/'
 LOGIN_REDIRECT_URL = '/dashboard/'  # Changed to dashboard for normal users
 LOGIN_URL = '/login/'  # Public login page
 ACCOUNT_LOGOUT_REDIRECT_URL = '/'  # Allauth logout redirect
+
+# Vercel-specific settings
+import sys
+if 'vercel' in os.environ.get('VERCEL', '') or os.environ.get('VERCEL_ENV'):
+    # Use Vercel's environment
+    ALLOWED_HOSTS.append('.vercel.app')
+    CSRF_TRUSTED_ORIGINS.append('https://*.vercel.app')
+    
+    # Static files for Vercel
+    STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles_build', 'static')
+    
+    # Disable debug on Vercel
+    DEBUG = False
+    
+    # For production, you should use PostgreSQL or external database
+    # SQLite won't work reliably on Vercel
+    if os.environ.get('DATABASE_URL'):
+        import dj_database_url
+        DATABASES = {
+            'default': dj_database_url.config(
+                default=os.environ.get('DATABASE_URL'),
+                conn_max_age=600,
+                conn_health_checks=True,
+            )
+        }
