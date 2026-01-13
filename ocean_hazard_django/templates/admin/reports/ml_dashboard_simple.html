@@ -1,0 +1,267 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}🤖 ML Analysis Dashboard{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .ml-dashboard {
+        padding: 20px;
+        background: #f8f9fa;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+    
+    .stat-card {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        border-left: 4px solid #007bff;
+    }
+    
+    .stat-card.success { border-left-color: #28a745; }
+    .stat-card.warning { border-left-color: #ffc107; }
+    .stat-card.danger { border-left-color: #dc3545; }
+    .stat-card.info { border-left-color: #17a2b8; }
+    
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: #333;
+        margin: 10px 0;
+    }
+    
+    .stat-label {
+        color: #666;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    
+    .stat-icon {
+        font-size: 2rem;
+        opacity: 0.3;
+        float: right;
+    }
+    
+    .priority-reports {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+    
+    .priority-reports h3 {
+        margin-top: 0;
+        color: #333;
+        border-bottom: 2px solid #007bff;
+        padding-bottom: 10px;
+    }
+    
+    .report-item {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .report-item:hover {
+        background: #f8f9fa;
+    }
+    
+    .report-info {
+        flex: 1;
+    }
+    
+    .report-title {
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 5px;
+    }
+    
+    .report-meta {
+        font-size: 0.85rem;
+        color: #666;
+    }
+    
+    .badge {
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: bold;
+        margin-left: 5px;
+    }
+    
+    .badge-success { background: #28a745; color: white; }
+    .badge-warning { background: #ffc107; color: #333; }
+    .badge-danger { background: #dc3545; color: white; }
+    .badge-info { background: #17a2b8; color: white; }
+    
+    .analysis-summary {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        margin-bottom: 20px;
+    }
+    
+    .progress-bar-container {
+        background: #e9ecef;
+        border-radius: 4px;
+        height: 20px;
+        margin: 10px 0;
+        overflow: hidden;
+    }
+    
+    .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #007bff, #0056b3);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 0.75rem;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ml-dashboard">
+    <h1>🤖 ML Analysis Dashboard</h1>
+    <p style="color: #666; margin-bottom: 30px;">Automated analysis of ocean hazard reports using machine learning</p>
+    
+    <!-- Statistics Cards -->
+    <div class="stats-grid">
+        <div class="stat-card info">
+            <span class="stat-icon">📊</span>
+            <div class="stat-label">Total Reports</div>
+            <div class="stat-number">{{ total_reports }}</div>
+        </div>
+        
+        <div class="stat-card success">
+            <span class="stat-icon">✅</span>
+            <div class="stat-label">Verified Reports</div>
+            <div class="stat-number">{{ verified_reports }}</div>
+        </div>
+        
+        <div class="stat-card warning">
+            <span class="stat-icon">⏳</span>
+            <div class="stat-label">Pending Review</div>
+            <div class="stat-number">{{ pending_reports }}</div>
+        </div>
+        
+        <div class="stat-card danger">
+            <span class="stat-icon">🔥</span>
+            <div class="stat-label">High Priority</div>
+            <div class="stat-number">{{ ml_stats.high_priority_count }}</div>
+        </div>
+    </div>
+    
+    <!-- ML Performance Metrics -->
+    <div class="analysis-summary">
+        <h3>🎯 ML Performance Metrics</h3>
+        
+        <div style="margin: 20px 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span>Auto-Approve Rate</span>
+                <span><strong>{{ ml_stats.auto_approve_rate|floatformat:1 }}%</strong></span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" style="width: {{ ml_stats.auto_approve_rate }}%;">
+                    {{ ml_stats.auto_approve_rate|floatformat:1 }}%
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin: 20px 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span>Needs Review</span>
+                <span><strong>{{ ml_stats.review_rate|floatformat:1 }}%</strong></span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" style="width: {{ ml_stats.review_rate }}%; background: linear-gradient(90deg, #ffc107, #ff9800);">
+                    {{ ml_stats.review_rate|floatformat:1 }}%
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin: 20px 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <span>Duplicate Detection Rate</span>
+                <span><strong>{{ ml_stats.duplicate_detection_rate|floatformat:1 }}%</strong></span>
+            </div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" style="width: {{ ml_stats.duplicate_detection_rate }}%; background: linear-gradient(90deg, #17a2b8, #138496);">
+                    {{ ml_stats.duplicate_detection_rate|floatformat:1 }}%
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px; padding: 15px; background: #e7f3ff; border-radius: 4px; border-left: 4px solid #007bff;">
+            <strong>📈 Total Analyzed:</strong> {{ ml_stats.total_analyzed }} reports in the last 7 days
+        </div>
+    </div>
+    
+    <!-- Priority Reports -->
+    <div class="priority-reports">
+        <h3>🔥 High Priority Reports Requiring Attention</h3>
+        
+        {% if priority_reports %}
+            {% for report in priority_reports %}
+            <div class="report-item">
+                <div class="report-info">
+                    <div class="report-title">
+                        <a href="{% url 'admin:reports_report_change' report.id %}">{{ report.id }}</a> - {{ report.title }}
+                    </div>
+                    <div class="report-meta">
+                        <span>📍 {{ report.location|default:"Unknown" }}</span>
+                        <span class="badge badge-{% if report.severity == 'critical' %}danger{% elif report.severity == 'high' %}warning{% else %}info{% endif %}">
+                            {{ report.severity|upper }}
+                        </span>
+                        <span class="badge badge-info">{{ report.report_type|upper }}</span>
+                        <span style="margin-left: 10px;">🕒 {{ report.date_reported|date:"M d, Y H:i" }}</span>
+                    </div>
+                </div>
+                <div>
+                    <a href="{% url 'admin:reports_report_change' report.id %}" class="button" style="background: #007bff; color: white; padding: 8px 16px; text-decoration: none; border-radius: 4px;">
+                        Review →
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p style="text-align: center; color: #666; padding: 40px;">
+                ✅ No high-priority reports at this time
+            </p>
+        {% endif %}
+    </div>
+    
+    <!-- Quick Actions -->
+    <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <h3>⚡ Quick Actions</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 20px;">
+            <a href="{% url 'admin:reports_report_changelist' %}?verified__exact=0" class="button" style="background: #ffc107; color: #333; padding: 15px; text-align: center; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                📋 View Pending Reports
+            </a>
+            <a href="{% url 'admin:reports_report_changelist' %}?severity__exact=critical" class="button" style="background: #dc3545; color: white; padding: 15px; text-align: center; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                🔥 Critical Alerts
+            </a>
+            <a href="{% url 'admin:batch_ml_analysis' %}" class="button" style="background: #28a745; color: white; padding: 15px; text-align: center; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                🚀 Batch Analysis
+            </a>
+            <a href="{% url 'admin:reports_sms_monitor' %}" class="button" style="background: #17a2b8; color: white; padding: 15px; text-align: center; text-decoration: none; border-radius: 4px; font-weight: bold;">
+                📱 SMS Monitor
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

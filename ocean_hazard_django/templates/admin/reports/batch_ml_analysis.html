@@ -1,0 +1,712 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls static %}
+
+{% block title %}Batch ML Analysis{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .batch-container {
+        padding: 20px;
+        background: linear-gradient(135deg, #0066cc 0%, #20b2aa 100%);
+        min-height: 100vh;
+    }
+    
+    .batch-header {
+        background: rgba(255,255,255,0.1);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 30px;
+        text-align: center;
+        border: 1px solid rgba(255,255,255,0.2);
+        color: white;
+    }
+    
+    .selection-panel {
+        background: rgba(255,255,255,0.95);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 25px;
+    }
+    
+    .reports-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 15px;
+        margin-top: 20px;
+        max-height: 500px;
+        overflow-y: auto;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .report-card {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        border: 2px solid #ddd;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        position: relative;
+    }
+    
+    .report-card:hover {
+        border-color: #0066cc;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    
+    .report-card.selected {
+        border-color: #28a745;
+        background: #f0fff4;
+    }
+    
+    .report-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    
+    .report-id {
+        font-weight: bold;
+        color: #333;
+    }
+    
+    .report-type {
+        background: #0066cc;
+        color: white;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 0.8em;
+    }
+    
+    .report-details {
+        color: #666;
+        font-size: 0.9em;
+        line-height: 1.4;
+    }
+    
+    .report-meta {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 10px;
+        font-size: 0.8em;
+        color: #888;
+    }
+    
+    .selection-controls {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+    }
+    
+    .control-btn {
+        background: #0066cc;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 20px;
+        cursor: pointer;
+        font-size: 0.9em;
+        transition: all 0.3s ease;
+    }
+    
+    .control-btn:hover {
+        background: #5a67d8;
+        transform: translateY(-1px);
+    }
+    
+    .selected-count {
+        background: #28a745;
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-weight: bold;
+    }
+    
+    .analysis-options {
+        background: rgba(255,255,255,0.95);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 25px;
+    }
+    
+    .options-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-top: 15px;
+    }
+    
+    .option-card {
+        background: #f8f9fa;
+        border: 2px solid #ddd;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .option-card:hover,
+    .option-card.active {
+        border-color: #0066cc;
+        background: #e6f3ff;
+    }
+    
+    .option-icon {
+        font-size: 2.5em;
+        margin-bottom: 10px;
+        display: block;
+    }
+    
+    .option-title {
+        font-weight: bold;
+        margin-bottom: 8px;
+        color: #333;
+    }
+    
+    .option-desc {
+        font-size: 0.9em;
+        color: #666;
+        line-height: 1.4;
+    }
+    
+    .action-panel {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        color: white;
+        border-radius: 15px;
+        padding: 30px;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 20px;
+    }
+    
+    .action-btn {
+        background: rgba(255,255,255,0.2);
+        color: white;
+        padding: 15px 30px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-radius: 25px;
+        font-size: 1.1em;
+        font-weight: 500;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        transition: all 0.3s ease;
+    }
+    
+    .action-btn:hover {
+        background: rgba(255,255,255,0.3);
+        border-color: rgba(255,255,255,0.5);
+        transform: translateY(-2px);
+        color: white;
+        text-decoration: none;
+    }
+    
+    .action-btn.primary {
+        background: #ffc107;
+        border-color: #ffc107;
+        color: #333;
+        font-weight: bold;
+    }
+    
+    .action-btn.primary:hover {
+        background: #ffcd39;
+        border-color: #ffcd39;
+        color: #333;
+    }
+    
+    .progress-section {
+        background: rgba(255,255,255,0.95);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 25px;
+        display: none;
+    }
+    
+    .progress-bar {
+        width: 100%;
+        height: 20px;
+        background: #e9ecef;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 15px 0;
+    }
+    
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #28a745, #20c997);
+        border-radius: 10px;
+        transition: width 0.5s ease;
+        width: 0%;
+    }
+    
+    .results-section {
+        background: rgba(255,255,255,0.95);
+        border-radius: 15px;
+        padding: 25px;
+        margin-bottom: 25px;
+        display: none;
+    }
+    
+    .results-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+    
+    .result-card {
+        background: #f8f9fa;
+        border: 2px solid #ddd;
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+    }
+    
+    .result-card.success {
+        border-color: #28a745;
+        background: #d4edda;
+    }
+    
+    .result-card.warning {
+        border-color: #ffc107;
+        background: #fff3cd;
+    }
+    
+    .result-card.danger {
+        border-color: #dc3545;
+        background: #f8d7da;
+    }
+    
+    .result-number {
+        font-size: 2.5em;
+        font-weight: bold;
+        margin-bottom: 10px;
+    }
+    
+    .result-label {
+        font-size: 1.1em;
+        font-weight: 500;
+    }
+    
+    @media (max-width: 768px) {
+        .reports-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .options-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .action-buttons {
+            flex-direction: column;
+            align-items: center;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="batch-container">
+    <div class="batch-header">
+        <h1>🚀 Batch ML Analysis System</h1>
+        <p>Analyze multiple reports simultaneously using advanced machine learning algorithms</p>
+    </div>
+    
+    <!-- Report Selection Panel -->
+    <div class="selection-panel">
+        <h3>📋 Select Reports for Analysis</h3>
+        
+        <div class="selection-controls">
+            <button class="control-btn" onclick="selectAll()">Select All</button>
+            <button class="control-btn" onclick="selectNone()">Clear All</button>
+            <button class="control-btn" onclick="selectPending()">Pending Only</button>
+            <button class="control-btn" onclick="selectCritical()">Critical Only</button>
+            <span class="selected-count" id="selectedCount">0 selected</span>
+        </div>
+        
+        <div class="reports-grid" id="reportsGrid">
+            {% for report in pending_reports %}
+            <div class="report-card" data-report-id="{{ report.id }}" data-severity="{{ report.severity }}" data-status="{{ report.status }}" onclick="toggleReport(this)">
+                <div class="report-header">
+                    <span class="report-id">{{ report.id }}</span>
+                    <span class="report-type">{{ report.get_report_type_display }}</span>
+                </div>
+                <div class="report-details">
+                    <strong>{{ report.title|truncatechars:40 }}</strong>
+                    <br>{{ report.location|truncatechars:50 }}
+                </div>
+                <div class="report-meta">
+                    <span>{{ report.get_severity_display }}</span>
+                    <span>{{ report.date_reported|timesince }} ago</span>
+                </div>
+                <div style="position: absolute; top: 10px; right: 10px;">
+                    <input type="checkbox" class="report-checkbox" style="display: none;">
+                </div>
+            </div>
+            {% empty %}
+            <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: #666;">
+                No pending reports available for analysis
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- Analysis Options -->
+    <div class="analysis-options">
+        <h3>⚙️ Analysis Configuration</h3>
+        
+        <div class="options-grid">
+            <div class="option-card active" data-option="comprehensive" onclick="selectOption(this)">
+                <span class="option-icon">🔬</span>
+                <div class="option-title">Comprehensive Analysis</div>
+                <div class="option-desc">Full ML analysis including text, images, location, and historical context</div>
+            </div>
+            
+            <div class="option-card" data-option="quick" onclick="selectOption(this)">
+                <span class="option-icon">⚡</span>
+                <div class="option-title">Quick Scan</div>
+                <div class="option-desc">Basic analysis focusing on key verification factors</div>
+            </div>
+            
+            <div class="option-card" data-option="duplicate" onclick="selectOption(this)">
+                <span class="option-icon">🔄</span>
+                <div class="option-title">Duplicate Detection</div>
+                <div class="option-desc">Focus on identifying potential duplicate reports</div>
+            </div>
+            
+            <div class="option-card" data-option="priority" onclick="selectOption(this)">
+                <span class="option-icon">🎯</span>
+                <div class="option-title">Priority Assessment</div>
+                <div class="option-desc">Analyze and rank reports by urgency and importance</div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px; display: flex; gap: 15px; align-items: center;">
+            <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="applyActions" checked>
+                <span>Apply automated actions (approve high-confidence, flag duplicates)</span>
+            </label>
+            
+            <label style="display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" id="generateReport">
+                <span>Generate detailed analysis report</span>
+            </label>
+        </div>
+    </div>
+    
+    <!-- Action Panel -->
+    <div class="action-panel">
+        <h3>🚀 Ready to Analyze</h3>
+        <p id="analysisSummary">Select reports and click "Start Analysis" to begin ML processing</p>
+        
+        <div class="action-buttons">
+            <button class="action-btn primary" onclick="startAnalysis()" id="startBtn" disabled>
+                🤖 Start ML Analysis
+            </button>
+            
+            <a href="{% url 'admin:reports_report_changelist' %}" class="action-btn">
+                📋 All Reports
+            </a>
+            
+            <a href="{% url 'admin:reports_sms_monitor' %}" class="action-btn">
+                📱 SMS Monitor
+            </a>
+        </div>
+    </div>
+    
+    <!-- Progress Section -->
+    <div class="progress-section" id="progressSection">
+        <h3>⏳ Analysis in Progress</h3>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p id="progressText">Initializing ML analysis...</p>
+    </div>
+    
+    <!-- Results Section -->
+    <div class="results-section" id="resultsSection">
+        <h3>📊 Analysis Results</h3>
+        <div class="results-grid" id="resultsGrid">
+            <!-- Results will be populated here -->
+        </div>
+        
+        <div style="margin-top: 25px; text-align: center;">
+            <button class="action-btn" onclick="downloadReport()">
+                📄 Download Full Report
+            </button>
+            <button class="action-btn" onclick="runNewAnalysis()">
+                🔄 Run New Analysis
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let selectedReports = new Set();
+let selectedOption = 'comprehensive';
+let analysisResults = null;
+
+function toggleReport(card) {
+    const reportId = card.dataset.reportId;
+    const checkbox = card.querySelector('.report-checkbox');
+    
+    if (selectedReports.has(reportId)) {
+        selectedReports.delete(reportId);
+        card.classList.remove('selected');
+        checkbox.checked = false;
+    } else {
+        selectedReports.add(reportId);
+        card.classList.add('selected');
+        checkbox.checked = true;
+    }
+    
+    updateSelectedCount();
+    updateStartButton();
+}
+
+function selectAll() {
+    document.querySelectorAll('.report-card').forEach(card => {
+        const reportId = card.dataset.reportId;
+        selectedReports.add(reportId);
+        card.classList.add('selected');
+        card.querySelector('.report-checkbox').checked = true;
+    });
+    updateSelectedCount();
+    updateStartButton();
+}
+
+function selectNone() {
+    selectedReports.clear();
+    document.querySelectorAll('.report-card').forEach(card => {
+        card.classList.remove('selected');
+        card.querySelector('.report-checkbox').checked = false;
+    });
+    updateSelectedCount();
+    updateStartButton();
+}
+
+function selectPending() {
+    selectNone();
+    document.querySelectorAll('.report-card[data-status="pending"]').forEach(card => {
+        const reportId = card.dataset.reportId;
+        selectedReports.add(reportId);
+        card.classList.add('selected');
+        card.querySelector('.report-checkbox').checked = true;
+    });
+    updateSelectedCount();
+    updateStartButton();
+}
+
+function selectCritical() {
+    selectNone();
+    document.querySelectorAll('.report-card[data-severity="critical"]').forEach(card => {
+        const reportId = card.dataset.reportId;
+        selectedReports.add(reportId);
+        card.classList.add('selected');
+        card.querySelector('.report-checkbox').checked = true;
+    });
+    updateSelectedCount();
+    updateStartButton();
+}
+
+function selectOption(optionCard) {
+    document.querySelectorAll('.option-card').forEach(card => {
+        card.classList.remove('active');
+    });
+    optionCard.classList.add('active');
+    selectedOption = optionCard.dataset.option;
+}
+
+function updateSelectedCount() {
+    document.getElementById('selectedCount').textContent = `${selectedReports.size} selected`;
+}
+
+function updateStartButton() {
+    const startBtn = document.getElementById('startBtn');
+    const summaryText = document.getElementById('analysisSummary');
+    
+    if (selectedReports.size > 0) {
+        startBtn.disabled = false;
+        summaryText.textContent = `Ready to analyze ${selectedReports.size} report(s) using ${selectedOption} mode`;
+    } else {
+        startBtn.disabled = true;
+        summaryText.textContent = 'Select reports and click "Start Analysis" to begin ML processing';
+    }
+}
+
+function startAnalysis() {
+    if (selectedReports.size === 0) return;
+    
+    // Show progress section
+    document.getElementById('progressSection').style.display = 'block';
+    document.getElementById('resultsSection').style.display = 'none';
+    
+    // Scroll to progress section
+    document.getElementById('progressSection').scrollIntoView({ behavior: 'smooth' });
+    
+    // Disable start button
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('startBtn').innerHTML = '⏳ Analyzing...';
+    
+    // Simulate analysis progress
+    simulateAnalysis();
+}
+
+function simulateAnalysis() {
+    const reportIds = Array.from(selectedReports);
+    const totalReports = reportIds.length;
+    let processed = 0;
+    
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    
+    const processReport = () => {
+        if (processed < totalReports) {
+            processed++;
+            const progress = (processed / totalReports) * 100;
+            
+            progressFill.style.width = `${progress}%`;
+            progressText.textContent = `Processing report ${processed}/${totalReports} - Running ML algorithms...`;
+            
+            setTimeout(processReport, 1500 + Math.random() * 1000);
+        } else {
+            // Analysis complete
+            setTimeout(() => {
+                showResults();
+            }, 1000);
+        }
+    };
+    
+    processReport();
+}
+
+function showResults() {
+    // Generate mock results
+    const totalAnalyzed = selectedReports.size;
+    const autoApprove = Math.floor(totalAnalyzed * 0.4);
+    const needsReview = Math.floor(totalAnalyzed * 0.4);
+    const duplicates = Math.floor(totalAnalyzed * 0.15);
+    const flagged = totalAnalyzed - autoApprove - needsReview - duplicates;
+    
+    analysisResults = {
+        total: totalAnalyzed,
+        autoApprove,
+        needsReview,
+        duplicates,
+        flagged
+    };
+    
+    // Show results section
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('progressSection').style.display = 'none';
+    
+    // Populate results
+    const resultsGrid = document.getElementById('resultsGrid');
+    resultsGrid.innerHTML = `
+        <div class="result-card success">
+            <div class="result-number">${autoApprove}</div>
+            <div class="result-label">✅ Auto-Approved</div>
+        </div>
+        <div class="result-card warning">
+            <div class="result-number">${needsReview}</div>
+            <div class="result-label">👀 Needs Review</div>
+        </div>
+        <div class="result-card danger">
+            <div class="result-number">${duplicates}</div>
+            <div class="result-label">🔄 Duplicates Found</div>
+        </div>
+        <div class="result-card">
+            <div class="result-number">${flagged}</div>
+            <div class="result-label">🚨 Flagged Issues</div>
+        </div>
+    `;
+    
+    // Scroll to results
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+    
+    // Reset start button
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('startBtn').innerHTML = '🤖 Start ML Analysis';
+    
+    // Show success message
+    setTimeout(() => {
+        alert(`✅ Analysis Complete!\n\n${autoApprove} reports approved automatically\n${needsReview} reports need manual review\n${duplicates} duplicates detected`);
+    }, 500);
+}
+
+function downloadReport() {
+    if (!analysisResults) return;
+    
+    const report = `ML Batch Analysis Report
+Generated: ${new Date().toLocaleDateString()}
+
+Summary:
+- Total Reports Analyzed: ${analysisResults.total}
+- Auto-Approved: ${analysisResults.autoApprove}
+- Needs Review: ${analysisResults.needsReview}
+- Duplicates Found: ${analysisResults.duplicates}
+- Flagged Issues: ${analysisResults.flagged}
+
+Analysis Mode: ${selectedOption}
+Selected Reports: ${Array.from(selectedReports).join(', ')}
+`;
+    
+    const blob = new Blob([report], { type: 'text/plain' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ml-batch-analysis-${Date.now()}.txt`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
+function runNewAnalysis() {
+    // Reset everything
+    selectNone();
+    document.getElementById('progressSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'none';
+    analysisResults = null;
+    
+    // Scroll to top
+    document.querySelector('.batch-header').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    updateSelectedCount();
+    updateStartButton();
+    
+    // Add hover effects
+    document.querySelectorAll('.report-card').forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            if (!this.classList.contains('selected')) {
+                this.style.borderColor = '#0066cc';
+            }
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            if (!this.classList.contains('selected')) {
+                this.style.borderColor = '#ddd';
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

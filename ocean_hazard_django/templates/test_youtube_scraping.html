@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Free YouTube Scraping</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #0891b2;
+            border-bottom: 3px solid #0891b2;
+            padding-bottom: 10px;
+        }
+        .status {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            border-left: 4px solid #10b981;
+        }
+        .info {
+            background: #dbeafe;
+            color: #1e40af;
+            border-left: 4px solid #3b82f6;
+        }
+        .video-card {
+            background: #fef2f2;
+            border-left: 4px solid #dc2626;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+        .video-card img {
+            max-width: 320px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .video-card h3 {
+            margin: 0 0 10px 0;
+            color: #991b1b;
+        }
+        .video-card a {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 10px 20px;
+            background: #dc2626;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .video-card a:hover {
+            background: #991b1b;
+        }
+        button {
+            background: #0891b2;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 20px 0;
+        }
+        button:hover {
+            background: #0e7490;
+        }
+        #loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #0891b2;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎬 Free YouTube Scraping Test</h1>
+        
+        <div class="status success">
+            ✅ <strong>FREE YouTube Scraping Enabled!</strong><br>
+            No API key needed - using scrapetube library
+        </div>
+        
+        <div class="status info">
+            📍 <strong>Test Location:</strong> Visakhapatnam<br>
+            🌊 <strong>Hazard Type:</strong> Cyclone, Flood, Pollution<br>
+            📡 <strong>Search Radius:</strong> 50 km
+        </div>
+        
+        <button onclick="testYouTubeScraping()">🔍 Test YouTube Scraping</button>
+        
+        <div id="loading">
+            <div class="spinner"></div>
+            <p>Scraping YouTube for real videos...</p>
+        </div>
+        
+        <div id="results"></div>
+    </div>
+    
+    <script>
+        async function testYouTubeScraping() {
+            const resultsDiv = document.getElementById('results');
+            const loadingDiv = document.getElementById('loading');
+            
+            resultsDiv.innerHTML = '';
+            loadingDiv.style.display = 'block';
+            
+            try {
+                const response = await fetch('/api/social-media/location-data/?lat=17.6868&lon=83.2185&location=VISAKHAPATNAM&radius=50');
+                const data = await response.json();
+                
+                loadingDiv.style.display = 'none';
+                
+                const videos = data.scraped_social_media.youtube_videos;
+                
+                if (videos && videos.length > 0) {
+                    let html = `<h2>✅ Found ${videos.length} Real YouTube Videos!</h2>`;
+                    
+                    videos.forEach((video, index) => {
+                        const isReal = video.url && video.url !== '#' && video.url.includes('youtube.com');
+                        
+                        html += `
+                            <div class="video-card">
+                                <h3>${index + 1}. ${video.title}</h3>
+                                <p><strong>Channel:</strong> ${video.channel}</p>
+                                <p><strong>URL:</strong> ${isReal ? '✅ Real YouTube URL' : '❌ Mock URL'}</p>
+                                ${video.thumbnail && !video.thumbnail.includes('placeholder') ? 
+                                    `<img src="${video.thumbnail}" alt="Thumbnail">` : ''}
+                                ${isReal ? 
+                                    `<a href="${video.url}" target="_blank">🎬 Watch Video on YouTube</a>` : 
+                                    '<p style="color: #dc2626;">⚠️ Mock data - Install scraping libraries</p>'}
+                            </div>
+                        `;
+                    });
+                    
+                    const realCount = videos.filter(v => v.url && v.url !== '#' && v.url.includes('youtube.com')).length;
+                    
+                    if (realCount > 0) {
+                        html = `<div class="status success">🎉 SUCCESS! ${realCount}/${videos.length} videos have real YouTube URLs!</div>` + html;
+                    } else {
+                        html = `<div class="status info">⚠️ Showing mock data. Real scraping may not be working.</div>` + html;
+                    }
+                    
+                    resultsDiv.innerHTML = html;
+                } else {
+                    resultsDiv.innerHTML = '<p>No videos found.</p>';
+                }
+            } catch (error) {
+                loadingDiv.style.display = 'none';
+                resultsDiv.innerHTML = `<div class="status" style="background: #fee2e2; color: #991b1b;">❌ Error: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

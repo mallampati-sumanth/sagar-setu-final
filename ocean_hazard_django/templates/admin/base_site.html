@@ -1,0 +1,115 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_header|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/custom_admin.css' %}">
+<!-- Mobile Responsive CSS -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+<link rel="stylesheet" type="text/css" href="{% static 'admin/css/mobile_responsive.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="branding">
+    <img src="{% static 'images/logo.png' %}" alt="Logo" class="logo">
+    <h1 id="site-name"><a href="{% url 'admin:index' %}">SagarSetu Administration</a></h1>
+</div>
+{% endblock %}
+
+{% block userlinks %}
+    <div class="user-profile-dropdown">
+        <button class="profile-button" onclick="toggleDropdown()">
+            <div class="profile-avatar">{{ user.username.0|upper }}</div>
+            <span>{{ user.get_full_name|default:user.username }}</span>
+            <i class="fas fa-chevron-down"></i>
+        </button>
+        <div id="profile-dropdown" class="dropdown-content">
+            <div class="dropdown-header">
+                <p class="username">{{ user.get_full_name|default:user.username }}</p>
+                {% if user.email %}<p class="email">{{ user.email }}</p>{% endif %}
+            </div>
+            <div class="dropdown-divider"></div>
+            <a href="{% url 'admin:password_change' %}"><i class="fas fa-key"></i>Change password</a>
+            <div class="dropdown-divider"></div>
+            <div class="dropdown-item theme-toggle-item" onclick="toggleTheme()">
+                <span><i class="fas fa-moon"></i>Dark Mode</span>
+                <label class="switch">
+                    <input type="checkbox" id="theme-toggle-checkbox">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="dropdown-divider"></div>
+            <a href="{% url 'admin:logout' %}"><i class="fas fa-sign-out-alt"></i>Log out</a>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Dropdown toggle
+    window.toggleDropdown = function() {
+        document.getElementById('profile-dropdown').classList.toggle('show');
+    }
+
+    // Close dropdown if clicking outside
+    window.onclick = function(event) {
+        if (!event.target.closest('.user-profile-dropdown')) {
+            var dropdowns = document.getElementsByClassName("dropdown-content");
+            for (var i = 0; i < dropdowns.length; i++) {
+                var openDropdown = dropdowns[i];
+                if (openDropdown.classList.contains('show')) {
+                    openDropdown.classList.remove('show');
+                }
+            }
+        }
+    }
+
+    // Theme toggler
+    const themeToggle = document.getElementById('theme-toggle-checkbox');
+    const currentTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', currentTheme);
+
+    if (currentTheme === 'dark') {
+        themeToggle.checked = true;
+    }
+
+    window.toggleTheme = function() {
+        const isChecked = document.getElementById('theme-toggle-checkbox').checked;
+        const targetTheme = isChecked ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', targetTheme);
+        localStorage.setItem('theme', targetTheme);
+    }
+    
+    // Attach event listener to the checkbox itself for better reliability
+    const themeToggleCheckbox = document.getElementById('theme-toggle-checkbox');
+    if(themeToggleCheckbox) {
+        themeToggleCheckbox.addEventListener('change', function() {
+            const targetTheme = this.checked ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', targetTheme);
+            localStorage.setItem('theme', targetTheme);
+        });
+    }
+
+    // Handle click on the item containing the toggle
+    const themeToggleItem = document.querySelector('.theme-toggle-item');
+    if(themeToggleItem) {
+        themeToggleItem.addEventListener('click', function(event) {
+            if (event.target.id !== 'theme-toggle-checkbox' && event.target.className !== 'slider') {
+                 const checkbox = document.getElementById('theme-toggle-checkbox');
+                 checkbox.checked = !checkbox.checked;
+                 // Manually trigger change event
+                 checkbox.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+});
+</script>
+<script src="{% static 'admin/js/logout.js' %}"></script>
+<!-- Mobile Responsive JavaScript -->
+<script src="{% static 'admin/js/mobile_responsive.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,37 @@
+Django==5.2.6
+djangorestframework==3.16.1
+django-cors-headers==4.8.0
+django-filter==25.1
+python-decouple==3.8
+Pillow==10.0.1
+celery==5.3.4
+redis==5.0.1
+# Telegram Bot Dependencies
+python-telegram-bot==20.6
+pillow-heif==0.13.0
+requests==2.31.0
+# Twilio Integration
+twilio==9.8.7
+# Additional utilities
+django-extensions==3.2.3
+# AI Chatbot
+google-generativeai==0.3.2
+# Google OAuth
+django-allauth==0.57.0
+google-auth==2.23.4
+google-auth-oauthlib==1.1.0
+google-auth-httplib2==0.1.1
+# ML Analysis Dependencies
+numpy==2.0.0
+scikit-learn==1.5.0
+# Location & Distance Calculations
+geopy==2.4.1
+huggingface_hub==1.2.1
+# Translation & Speech Recognition
+deep-translator==1.11.4
+langdetect==1.0.9
+# Free Social Media Scraping (No API Keys Needed)
+scrapetube==2.5.1
+yt-dlp==2024.12.6
+praw==7.7.1
+snscrape==0.7.0.20230622
