@@ -27,7 +27,7 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-w9&%vnbzub1cf%zto5*ko
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.137.1', '0.0.0.0', '10.28.33.88', '.devtunnels.ms', 'b8kcd39n-40361.inc1.devtunnels.ms', '.ngrok-free.app', '.ngrok-free.dev', '408174cfe249.ngrok-free.app', 'elanor-pseudohistorical-nonincandescently.ngrok-free.dev', '*']
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '192.168.137.1', '0.0.0.0', '10.28.33.88', '.devtunnels.ms', 'b8kcd39n-40361.inc1.devtunnels.ms', '.ngrok-free.app', '.ngrok-free.dev', '408174cfe249.ngrok-free.app', 'elanor-pseudohistorical-nonincandescently.ngrok-free.dev', '.onrender.com', '*']
 
 # CSRF Trusted Origins for dev tunnels
 CSRF_TRUSTED_ORIGINS = [
@@ -37,6 +37,7 @@ CSRF_TRUSTED_ORIGINS = [
     'https://*.ngrok-free.dev',
     'https://408174cfe249.ngrok-free.app',
     'https://elanor-pseudohistorical-nonincandescently.ngrok-free.dev',
+    'https://*.onrender.com',
 ]
 
 # CSRF Cookie settings for ngrok compatibility
@@ -123,6 +124,7 @@ SITE_ID = 1
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',  # Add language support
@@ -262,6 +264,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
+
+# WhiteNoise configuration for static files
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 # Media files
 MEDIA_URL = '/media/'
